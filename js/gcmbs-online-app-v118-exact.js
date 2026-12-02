@@ -96,21 +96,23 @@ async function loadPostosTotal(){
 
 async function loadExtras(date){
   if(!date)return 0;
-  if(extrasCache.date===date&&!extrasCache.busy)return extrasCache.value;
+  if(extrasCache.date===date&&!extrasCache.busy&&extrasCache.session===localStorage.getItem('gcmbs.mobile.token')&&Date.now()-(extrasCache.checkedAt||0)<(extrasCache.error?60000:1800000))return extrasCache.value;
   if(extrasCache.busy)return extrasCache.value;
   extrasCache.busy=true;
+  const session=localStorage.getItem('gcmbs.mobile.token');
   try{
     const b=await apiExtrasEvento(date);
+    if(b?.data!==date||!Array.isArray(b.extrasA)||!Array.isArray(b.extrasB))throw new Error('Resposta de extras incompleta ou de outra data.');
     const all=[
       ...(Array.isArray(b?.extrasA)?b.extrasA:[]),
       ...(Array.isArray(b?.extrasB)?b.extrasB:[])
     ];
     const keys=new Set(all.map(x=>String(x?.guarda_id??x?.id??x?.nome??JSON.stringify(x))));
-    extrasCache={date,value:keys.size,a:contarGcmsExtras(b?.extrasA),b:contarGcmsExtras(b?.extrasB),items:all,busy:false,error:''};
+    extrasCache={date,value:keys.size,a:contarGcmsExtras(b?.extrasA),b:contarGcmsExtras(b?.extrasB),items:all,busy:false,error:'',session,checkedAt:Date.now()};
     return keys.size;
   }catch(e){
     console.warn('[GCMBS V118] extras por evento:',e?.message||e);
-    extrasCache={date,value:0,a:0,b:0,items:[],busy:false,error:String(e?.message||e)};
+    extrasCache={date,value:0,a:0,b:0,items:[],busy:false,error:String(e?.message||e),session,checkedAt:Date.now()};
     return 0;
   }
 }
@@ -432,6 +434,7 @@ new MutationObserver(()=>{
   timer=setTimeout(run,90);
 }).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
 setInterval(run,1800000);
+setInterval(()=>{if(extrasCache.error&&localStorage.getItem('gcmbs.mobile.token'))run()},60000);
 
 console.info('[GCMBS] V118 Online/App no padrão exato do Desktop ativo');
 })();
