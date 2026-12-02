@@ -271,6 +271,7 @@
  async function extraTurn(turn,date,ctx){
    const data=await extras(date);
    if(ctx.requestId!==serial)return;
+   if(data?.data===date&&Array.isArray(data.extrasA)&&Array.isArray(data.extrasB))document.dispatchEvent(new CustomEvent('gcmbs:extras-confirmadas-r13',{detail:data}));
    const list=turn==='A'?data.extrasA:data.extrasB;
    if(!Array.isArray(list))throw new Error('Consulta de Extras não retornou lista do turno '+turn+'.');
    const grouped=new Map();
