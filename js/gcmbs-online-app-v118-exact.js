@@ -32,6 +32,14 @@ const sourceCard=id=>{
 let refsCache={postos:null,lastAttempt:0};
 let extrasCache={date:'',value:0,a:0,b:0,items:[],busy:false,error:''};
 const contarGcmsExtras=items=>new Set((Array.isArray(items)?items:[]).map(x=>Number(x.guarda_id)>0?'ID:'+Number(x.guarda_id):'NOME:'+norm(x.nome))).size;
+document.addEventListener('gcmbs:extras-confirmadas-r13',e=>{
+  const b=e.detail,date=document.querySelector('.gc118-date')?.value||document.getElementById('quadroData')?.value;
+  if(!b||b.data!==date||!Array.isArray(b.extrasA)||!Array.isArray(b.extrasB))return;
+  const all=[...b.extrasA,...b.extrasB];
+  extrasCache={date,value:contarGcmsExtras(all),a:contarGcmsExtras(b.extrasA),b:contarGcmsExtras(b.extrasB),items:all,busy:false,error:'',session:localStorage.getItem('gcmbs.mobile.token'),checkedAt:Date.now()};
+  const main=document.querySelector('.gc118-main');if(main)renderBars(main,extrasCache.value);
+});
+
 
 function greeting(){
   const h=new Date().getHours();
@@ -83,10 +91,14 @@ async function apiExtrasEvento(data){
 }
 async function loadPostosTotal(){
   if(Number.isFinite(refsCache.postos))return refsCache.postos;
-  if(refsCache.lastAttempt&&Date.now()-refsCache.lastAttempt<1800000)return null;
+  if(refsCache.lastAttempt&&Date.now()-refsCache.lastAttempt<60000)return null;
   refsCache.lastAttempt=Date.now();
   try{
-    const b=await api('references');
+    const token=localStorage.getItem('gcmbs.mobile.token');
+    if(!token)throw new Error('Sessão não autenticada.');
+    const response=await fetch('https://cxtayxzvilqrfczjlufk.supabase.co/functions/v1/gcmbs-mobile-api-v6',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({action:'references'}),cache:'no-store'});
+    if(!response.ok)throw new Error('Referências indisponíveis: '+response.status);
+    const b=await response.json();
     const refs=b?.references||b||{};
     const list=Array.isArray(refs.postos)?refs.postos:[];
     if(list.length){refsCache.postos=list.length;return list.length}
@@ -403,7 +415,7 @@ async function update(){
     .forEach(id=>cardValue(main,id,n(id)));
 
   const totalPostos=await loadPostosTotal();
-  const postoValue=Number.isFinite(totalPostos)?totalPostos:n('qPostos');
+  const postoValue=Number.isFinite(totalPostos)?totalPostos:'—';
   cardValue(main,'__postos_total__',postoValue);
 
   const extras=await loadExtras(date?.value||originalDate?.value||'');
@@ -434,7 +446,7 @@ new MutationObserver(()=>{
   timer=setTimeout(run,90);
 }).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
 setInterval(run,1800000);
-setInterval(()=>{if(extrasCache.error&&localStorage.getItem('gcmbs.mobile.token'))run()},60000);
+setInterval(()=>{if((extrasCache.error||!Number.isFinite(refsCache.postos))&&localStorage.getItem('gcmbs.mobile.token'))run()},60000);
 
 console.info('[GCMBS] V118 Online/App no padrão exato do Desktop ativo');
 })();
