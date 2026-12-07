@@ -4,7 +4,7 @@ import {AuthenticatedProvider} from './data-provider.js?v=20261127-integridade-r
 import {MODULOS_GCMBS,onlineModuleBlocked,onlineEntityBlocked,onlineCatalogAllowed} from './access-catalog.js?v=20261127-clean-r21';
 import {PRIMARY_ENTITY,DEDICATED_VIEW,canonicalModule,ENTITY_BY_ID} from './communication-contract.js?v=100250-accessscope';
 import {configurarPushNativo} from './native-push.js';
-import {renderBankModern,clearBankModern} from './gcmbs-bank-modern-r2-release.js';
+import {renderBankModern,clearBankModern} from './gcmbs-bank-modern-r2-release.js?v=20261207-bh-carry-r3';
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
