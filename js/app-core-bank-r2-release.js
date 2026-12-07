@@ -490,9 +490,28 @@ function abrirQuadroDetalhe(titulo,caminho){
 function renderInicio(){
   const s=provider.session||{};$('perfilNome').textContent=s.nome||'';$('perfilCargo').textContent=s.cargo||s.role||'';
 }
+// R16: somente a resposta completa da data e sessão atuais pode alimentar o painel.
+let quadroConsultaR16=0;
 async function carregarQuadro(){
-  const data=$('quadroData')?.value||hoje();$('qAviso').textContent='Atualizando Quadro Operacional...';
-  try{const d=await provider.quadro(data);quadroAtual=d;$('qAtivos').textContent=d.efetivo?.ativos||0;$('qAfastados').textContent=d.efetivo?.afastados||0;$('qFerias').textContent=d.efetivo?.feristas||0;if($('qServicoA'))$('qServicoA').textContent=d.efetivo?.servicoA||0;if($('qServicoB'))$('qServicoB').textContent=d.efetivo?.servicoB||0;$('qViaturasTotal').textContent=d.viaturas?.total||0;$('qViaturasDisponiveis').textContent=d.viaturas?.disponivel||0;$('qViaturasUso').textContent=d.viaturas?.emUso||0;$('qViaturasBaixadas').textContent=d.viaturas?.baixadas||0;$('qViaturasManut').textContent=d.viaturas?.manutencao||0;$('qPostos').textContent=d.postos?.cobertos||0;if($('qFaltas'))$('qFaltas').textContent=d.faltas?.total||0;$('qAviso').textContent=(d.cnhVencidas||[]).length?`⚠ CNH vencida: ${d.cnhVencidas.length} GCM(s).`:'Sem avisos de CNH vencida para a data selecionada.'}catch(e){$('qAviso').textContent='Não foi possível carregar o Quadro Operacional: '+e.message}
+  const data=$('quadroData')?.value||hoje(),token=localStorage.getItem('gcmbs.mobile.token')||'',session=provider.session,seq=++quadroConsultaR16;
+  const current=()=>seq===quadroConsultaR16&&token&&token===(localStorage.getItem('gcmbs.mobile.token')||'')&&session===provider.session&&data===($('quadroData')?.value||hoje());
+  const put=(id,v)=>{const el=$(id);if(el&&el.textContent!==String(v))el.textContent=String(v)};
+  put('qAviso','Atualizando Quadro Operacional...');
+  try{
+    const response=await provider.quadro(data);
+    if(!current())return;
+    const d=response?.efetivo?response:response?.data;
+    const v={qAtivos:d?.efetivo?.ativos,qAfastados:d?.efetivo?.afastados,qFerias:d?.efetivo?.feristas,qServicoA:d?.efetivo?.servicoA,qServicoB:d?.efetivo?.servicoB,qViaturasTotal:d?.viaturas?.total,qViaturasDisponiveis:d?.viaturas?.disponivel,qViaturasUso:d?.viaturas?.emUso,qViaturasBaixadas:d?.viaturas?.baixadas,qViaturasManut:d?.viaturas?.manutencao,qPostos:d?.postos?.cobertos,qFaltas:d?.faltas?.total};
+    if(d?.data!==data||Object.values(v).some(n=>typeof n!=='number'||!Number.isSafeInteger(n)||n<0))throw Error('Resposta incompleta ou divergente da data solicitada.');
+    quadroAtual=d;
+    for(const [id,value] of Object.entries(v))put(id,value);
+    put('qAviso',(d.cnhVencidas||[]).length?'⚠ CNH vencida: '+d.cnhVencidas.length+' GCM(s).':'Sem avisos de CNH vencida para a data selecionada.');
+    document.dispatchEvent(new CustomEvent('gcmbs:quadro-confirmado-r16',{detail:{data,valores:v}}));
+  }catch(e){
+    if(!current())return;
+    put('qAviso','Não foi possível carregar o Quadro Operacional: '+e.message);
+    document.dispatchEvent(new CustomEvent('gcmbs:quadro-confirmado-r16',{detail:{data,erro:true}}));
+  }
 }
 function nomeCandidato(id){const x=provider.permutationCandidates().find(g=>Number(g.guarda_id)===Number(id));return x?.nome_guerra||'GCM';}
 const CHECK_ITEMS=['pneus','luzes','sirene','giroflex','freios','oleo','agua','combustivel','limpeza','avarias','equipamentos'];
