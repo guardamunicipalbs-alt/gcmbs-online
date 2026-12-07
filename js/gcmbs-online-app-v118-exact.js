@@ -429,7 +429,7 @@ function makeStructure(home){
       <div class="gc118-grid fleet"></div>
     </section>
     <section class="gc118-section gc118-observacoes">
-      <div class="gc118-section-head"><strong>OBSERVAÇÕES DO DIA</strong><span>Dados da data selecionada</span></div>
+      <div class="gc118-section-head"><strong>Observações do Dia</strong><span>Dados da data selecionada</span></div>
       <div class="gc118-grid effective observacoes"></div>
     </section>
     <div class="gc118-bottom">
