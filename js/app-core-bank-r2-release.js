@@ -2052,14 +2052,48 @@ async function sair(){
   $('appTela').classList.add('hidden');$('loginTela').classList.remove('hidden');$('loginSenha').value='';$('loginErro').textContent='';
   if(!lembrar){localStorage.removeItem('gcmbs.login.usuario');localStorage.removeItem('gcmbs.mobile.token');$('loginUsuario').value='';if($('loginLembrar'))$('loginLembrar').checked=false}else{$('loginUsuario').value=localStorage.getItem('gcmbs.login.usuario')||$('loginUsuario').value;if($('loginLembrar'))$('loginLembrar').checked=true}
 }
+// R20: preservar troca obrigatoria tambem quando Minha senha e aberta manualmente.
 function abrirSenha(){
-  senhaObrigatoria=false;$('senhaFechar')?.classList.remove('hidden');
-  $('senhaMsg').textContent='';['senhaAtual','senhaNova','senhaConfirmar'].forEach(id=>{if($(id))$(id).value=''});
-  const cmd=provider.gestor?.()||['comandante','subcomandante'].includes(String(provider.session?.role||'').toLowerCase());$('senhaResetComando')?.classList.toggle('hidden',!cmd);
+  senhaObrigatoria=senhaObrigatoria||Number(provider.session?.senha_trocada||0)===0;
+  $('senhaFechar')?.classList.toggle('hidden',senhaObrigatoria);
+  $('senhaMsg').textContent=senhaObrigatoria?'Sua senha é temporária. Altere-a para liberar os módulos autorizados.':'';
+  ['senhaAtual','senhaNova','senhaConfirmar'].forEach(id=>{if($(id))$(id).value=''});
+  const cmd=!senhaObrigatoria&&(provider.gestor?.()||['comandante','subcomandante'].includes(String(provider.session?.role||'').toLowerCase()));
+  $('senhaResetComando')?.classList.toggle('hidden',!cmd);
   if(cmd&&$('senhaResetGcm'))$('senhaResetGcm').innerHTML='<option value="">Selecione...</option>'+(provider.guardas()||[]).map(g=>`<option value="${Number(g.id)}">${esc(g.nome_guerra||g.nome_completo||'GCM')}</option>`).join('');
-  $('senhaEditor')?.showModal();
+  const dialog=$('senhaEditor');if(dialog&&!dialog.open)dialog.showModal();
 }
-async function alterarSenhaOnline(){const a=$('senhaAtual').value,n=$('senhaNova').value,c=$('senhaConfirmar').value,m=$('senhaMsg');m.textContent='';if(!a||n.length<6||n!==c){m.textContent=n!==c?'A confirmação da nova senha não coincide.':'Informe a senha atual e uma nova senha com pelo menos 6 caracteres.';return}try{const r=await provider.changePassword(a,n);provider.session={...(provider.session||{}),senha_trocada:1};m.textContent=r.message||'Senha alterada.';$('senhaAtual').value=$('senhaNova').value=$('senhaConfirmar').value='';if(senhaObrigatoria){senhaObrigatoria=false;$('senhaFechar')?.classList.remove('hidden');await provider.load();$('senhaEditor')?.close();renderTudo();carregarQuadro().catch(()=>{});}}catch(e){m.textContent=e.message}}
+async function alterarSenhaOnline(){
+  const a=$('senhaAtual').value,n=$('senhaNova').value,c=$('senhaConfirmar').value,m=$('senhaMsg'),btn=$('senhaSalvar');
+  if(btn?.disabled)return;
+  m.textContent='';
+  if(!a||n.length<6||n!==c){m.textContent=n!==c?'A confirmação da nova senha não coincide.':'Informe a senha atual e uma nova senha com pelo menos 6 caracteres.';return;}
+  const original=provider.session,token=localStorage.getItem('gcmbs.mobile.token')||'';
+  if(!original||!token){m.textContent='Sessão indisponível. Entre novamente.';return;}
+  const obrigatoria=senhaObrigatoria||Number(original.senha_trocada||0)===0;
+  let alterada=false;
+  if(btn)btn.disabled=true;
+  try{
+    const r=await provider.changePassword(a,n);
+    if(r?.success!==true)throw new Error('Alteração de senha não confirmada.');
+    alterada=true;
+    $('senhaAtual').value=$('senhaNova').value=$('senhaConfirmar').value='';
+    if(provider.session!==original||token!==(localStorage.getItem('gcmbs.mobile.token')||''))throw new Error('Sessão alterada.');
+    if(obrigatoria){
+      const body=await provider.call('session'),sessao=body?.session;
+      if(provider.session!==original||token!==(localStorage.getItem('gcmbs.mobile.token')||'')||!sessao||Number(sessao.guarda_id)!==Number(original.guarda_id)||Number(sessao.desktop_usuario_id)!==Number(original.desktop_usuario_id)||Number(sessao.senha_trocada||0)!==1||!Array.isArray(sessao.permissoes))throw new Error('Sessão atualizada não confirmada.');
+      provider.session=sessao;
+      await provider.load();
+      if(provider.session!==sessao||token!==(localStorage.getItem('gcmbs.mobile.token')||''))throw new Error('Sessão alterada.');
+      senhaObrigatoria=false;
+      $('senhaFechar')?.classList.remove('hidden');
+      $('senhaEditor')?.close();
+      renderTudo();
+      carregarQuadro().catch(()=>{});
+    }else m.textContent=r.message||'Senha alterada.';
+  }catch(e){m.textContent=alterada?'Senha alterada. Se os menus não aparecerem, recarregue a página ou entre novamente com a nova senha.':(e?.message||'Não foi possível alterar a senha.');}
+  finally{if(btn)btn.disabled=false;}
+}
 async function resetSenhaComando(){const id=Number($('senhaResetGcm')?.value||0),m=$('senhaMsg');if(!id){m.textContent='Selecione o GCM.';return}if(!confirm('Redefinir a senha deste GCM para o CPF cadastrado?'))return;try{const r=await provider.resetPasswordAdmin(id);m.textContent=r.message||'Senha redefinida.'}catch(e){m.textContent=e.message}}
 
 async function boot(){
