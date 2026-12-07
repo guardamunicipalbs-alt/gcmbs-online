@@ -268,6 +268,109 @@ function createMetric(label,id,sub,cls=''){
 }
 
 
+// GCMBS R15 — Observações do Dia; leitura autenticada, sem nova rotina de sincronização.
+const obsDefsR15={
+ permutas:{title:'Permutas',sub:'Trocas na data',icon:'⇄',cls:''},
+ checklist:{title:'Check-list',sub:'Inspeções na data',icon:'☑',cls:'green'},
+ aniversarios:{title:'Aniversários',sub:'GCMs aniversariando',icon:'🎁',cls:'purple'},
+ oficios:{title:'Ofícios',sub:'Demandas na data',icon:'▤',cls:'gold'}
+};
+const obsEndpointR15='https://cxtayxzvilqrfczjlufk.supabase.co/functions/v1/gcmbs-checklists-history-r15?consulta=observacoes_dia';
+let obsStateR15={token:'',day:'',at:0,ttl:0,rows:{},controller:null,loading:false};
+const obsTokenR15=()=>localStorage.getItem('gcmbs.mobile.token')||'';
+const obsDateR15=main=>{const v=$('.gc118-date',main)?.value||document.getElementById('quadroData')?.value||'';return /^\d{4}-\d{2}-\d{2}$/.test(v)?v:''};
+function obsSetTextR15(el,v){if(el&&el.textContent!==String(v))el.textContent=String(v)}
+function obsModalActiveR15(){
+ const modal=document.getElementById('quadroModal'),id=modal?.dataset.obsDiaR15;
+ return id&&obsDefsR15[id]&&!modal.classList.contains('hidden')&&document.getElementById('quadroModalTitulo')?.textContent===obsDefsR15[id].title+' do dia'?id:'';
+}
+function obsCloseR15(){
+ const modal=document.getElementById('quadroModal');
+ if(obsModalActiveR15()){
+  modal.classList.add('hidden');
+  document.getElementById('quadroModalLista')?.replaceChildren();
+  obsSetTextR15(document.getElementById('quadroModalMeta'),'');
+ }
+ if(modal)delete modal.dataset.obsDiaR15;
+}
+function obsResetR15(){
+ obsStateR15.controller?.abort();obsCloseR15();
+ obsStateR15={token:'',day:'',at:0,ttl:0,rows:{},controller:null,loading:false};
+}
+function obsRenderR15(main){
+ for(const [id,def] of Object.entries(obsDefsR15)){
+  const card=main.querySelector('[data-obs-dia-r15="'+id+'"]');if(!card)continue;
+  const r=obsStateR15.rows[id],valid=r?.state==='ok'&&Array.isArray(r.rows);
+  const n=valid?String(r.rows.length)+(r.partial?'*':''):'—';
+  const sub=valid?(r.partial?'Consulta parcial':def.sub):r?.state==='denied'?'Sem acesso':r?.state==='error'?'Indisponível':obsStateR15.loading?'Consultando…':'Aguardando consulta';
+  obsSetTextR15(card.querySelector('.gc118-metric-value'),n);
+  obsSetTextR15(card.querySelector('small'),sub);
+  const label=def.title+': '+n+', '+sub;
+  if(card.getAttribute('aria-label')!==label)card.setAttribute('aria-label',label);
+  if(card.title!==label)card.title=label;
+ }
+}
+function obsOpenR15(id,main){
+ const def=obsDefsR15[id],modal=document.getElementById('quadroModal'),title=document.getElementById('quadroModalTitulo'),meta=document.getElementById('quadroModalMeta'),list=document.getElementById('quadroModalLista');
+ if(!def||!modal||!title||!meta||!list)return;
+ const d=obsDateR15(main),token=obsTokenR15(),current=token&&obsStateR15.token===token&&obsStateR15.day===d;
+ const r=current?obsStateR15.rows[id]:null;
+ modal.dataset.obsDiaR15=id;title.textContent=def.title+' do dia';
+ meta.textContent='Data: '+(d?d.split('-').reverse().join('/'):'—')+(r?.state==='ok'?' | '+r.rows.length+(r.rows.length===1?' registro':' registros')+(id==='permutas'?' · inclui não aprovadas':'')+(r.partial?' · consulta parcial':''):'');
+ list.replaceChildren();list.style.maxHeight='min(64vh,620px)';list.style.overflowY='auto';
+ const empty=msg=>{const e=document.createElement('div');e.className='empty';e.textContent=msg;list.append(e)};
+ if(r?.state==='ok'){
+  if(!r.rows.length)empty(r.partial?'Nenhum registro localizado. Total não confirmado.':'Nenhum registro na data selecionada.');
+  for(const x of r.rows){const item=document.createElement('article'),h=document.createElement('strong'),s=document.createElement('span');item.className='item gc394-item';h.textContent=String(x.title||'Não informado');s.textContent=String(x.detail||'');item.append(h,s);list.append(item)}
+ }else if(r?.state==='denied')empty('Consulta reservada ao Comando autorizado.');
+ else if(r?.state==='error')empty('Consulta indisponível. Tente novamente.');
+ else empty('Consultando…');
+ modal.classList.remove('hidden');document.getElementById('quadroModalFechar')?.focus?.();
+}
+async function obsRefreshR15(main,force=false){
+ const home=main.closest('section[data-view="inicio"]'),app=document.getElementById('appTela'),token=obsTokenR15(),day=obsDateR15(main);
+ if(!token||!app||app.classList.contains('hidden')||!home||home.classList.contains('hidden')||!day){
+  if(obsStateR15.token||obsStateR15.loading){obsResetR15();obsRenderR15(main)}
+  return;
+ }
+ const same=obsStateR15.token===token&&obsStateR15.day===day;
+ if(same&&obsStateR15.loading)return;
+ if(same&&!force&&Date.now()-obsStateR15.at<obsStateR15.ttl)return;
+ if(!same)obsResetR15();
+ const controller=new AbortController(),state={token,day,at:Date.now(),ttl:60000,rows:{},controller,loading:true};
+ obsStateR15=state;obsRenderR15(main);
+ const valid=()=>obsStateR15===state&&obsTokenR15()===token&&obsDateR15(main)===day&&!home.classList.contains('hidden')&&!app.classList.contains('hidden');
+ const mark=stateName=>Object.fromEntries(Object.keys(obsDefsR15).map(k=>[k,{state:stateName,rows:[],partial:false}]));
+ const timeout=setTimeout(()=>controller.abort(),12000);
+ try{
+  const res=await fetch(obsEndpointR15,{method:'POST',cache:'no-store',signal:controller.signal,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({data:day})});
+  if(!valid())return;
+  if(res.status===403){state.rows=mark('denied');state.ttl=1800000;return}
+  if(!res.ok)throw Error('Consulta indisponível');
+  const b=await res.json();
+  if(!valid())return;
+  if(b?.ok!==true||b.data!==day||b.read_only!==true||!b.results)throw Error('Resposta inválida');
+  const next={};
+  for(const k of Object.keys(obsDefsR15)){
+   const r=b.results[k];
+   if(r?.state==='denied'){next[k]={state:'denied',rows:[],partial:false};continue}
+   if(r?.state!=='ok'||!Array.isArray(r.rows)||r.rows.some(x=>!x||typeof x.title!=='string'||typeof x.detail!=='string'))throw Error('Resposta incompleta');
+   next[k]={state:'ok',rows:r.rows,partial:r.partial===true};
+  }
+  state.rows=next;state.ttl=1800000;
+ }catch(e){if(valid())state.rows=mark('error')}
+ finally{
+  clearTimeout(timeout);
+  if(obsStateR15===state){state.loading=false;state.controller=null;state.at=Date.now();
+   if(valid()){obsRenderR15(main);const open=obsModalActiveR15();if(open)obsOpenR15(open,main)}else{obsResetR15();obsRenderR15(main)}
+  }
+ }
+}
+window.addEventListener('storage',e=>{if(e.key==='gcmbs.mobile.token'||e.key===null){obsResetR15();const m=$('.gc118-main');if(m)obsRenderR15(m)}});
+document.addEventListener('click',e=>{
+ if(e.target?.closest?.('#sair')){obsResetR15();const m=$('.gc118-main');if(m)obsRenderR15(m)}
+},true);
+
 function makeStructure(home){
   let stash=$('.gc118-source-stash',home);
   if(!stash){
@@ -311,6 +414,10 @@ function makeStructure(home){
       <div class="gc118-section-head"><strong>Frota</strong><span>Disponibilidade e manutenção</span></div>
       <div class="gc118-grid fleet"></div>
     </section>
+    <section class="gc118-section gc118-observacoes">
+      <div class="gc118-section-head"><strong>OBSERVAÇÕES DO DIA</strong><span>Dados da data selecionada</span></div>
+      <div class="gc118-grid effective observacoes"></div>
+    </section>
     <div class="gc118-bottom">
       <section class="gc118-chart">
         <div class="gc118-section-head"><strong>Distribuição Operacional</strong><span>Dados da data selecionada</span></div>
@@ -340,6 +447,16 @@ function makeStructure(home){
   fleet.appendChild(createMetric('Em manutenção','qViaturasManut','Acompanhamento da frota','red'));
 
 
+  const obs=$('.gc118-grid.observacoes',main);
+  for(const [id,def] of Object.entries(obsDefsR15)){
+   const card=createMetric(def.title,'',def.sub,def.cls);
+   card.dataset.obsDiaR15=id;
+   card.querySelector('.gc118-metric-icon').textContent=def.icon;
+   card.querySelector('.gc118-metric-value').textContent='—';
+   card.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();obsOpenR15(id,main);void obsRefreshR15(main)});
+   obs.append(card);
+  }
+
   const date=$('.gc118-date',main), originalDate=document.getElementById('quadroData');
   if(originalDate)date.value=originalDate.value;
   date.addEventListener('change',()=>{
@@ -349,6 +466,7 @@ function makeStructure(home){
       originalDate.dispatchEvent(new Event('change',{bubbles:true}));
     }
     extrasCache.date='';
+    void obsRefreshR15(main);
     setTimeout(update,80);
   });
 
@@ -408,6 +526,7 @@ async function update(){
   const originalDate=document.getElementById('quadroData');
   if(originalDate&&document.activeElement!==date&&date.value!==originalDate.value)date.value=originalDate.value;
 
+  void obsRefreshR15(main);
   const heroTitle=$('.gc118-hero h2',main);
   if(heroTitle)heroTitle.textContent=greeting();
 
