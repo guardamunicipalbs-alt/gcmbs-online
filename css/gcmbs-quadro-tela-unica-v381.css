@@ -254,10 +254,10 @@ html .gc124-route-bar#gc103RelatedBar {
   box-shadow:none!important;
 }
 
-/* R17: Quadro em uma pagina na altura util do navegador, incluindo Observacoes do Dia.
+/* R18: Quadro compacto, icones menores e altura util real do navegador.
    Somente Home ativa. Rolagem de contingencia preservada em janelas pequenas.
    Sem alteracao de dados, consultas, sincronizacao ou modais. */
-@media (min-width:1100px) and (min-height:700px) {
+@media (min-width:1100px) and (min-height:650px) {
   html.gc118-exact #appTela main:has(> section[data-view="inicio"].gc118-home:not(.hidden)){
     box-sizing:border-box!important;
     height:100dvh!important;min-height:0!important;max-height:100dvh!important;
@@ -271,14 +271,14 @@ html .gc124-route-bar#gc103RelatedBar {
     padding:0!important;margin:0!important;
   }
   html.gc118-exact #appTela main section[data-view="inicio"].gc118-home .gc118-main {
-    --gc381-banner:clamp(116px,16.5dvh,150px);
-    --gc381-toolbar:34px;
-    --gc381-effective:clamp(91px,13dvh,110px);
+    --gc381-banner:clamp(106px,15dvh,140px);
+    --gc381-toolbar:32px;
+    --gc381-effective:clamp(78px,11.5dvh,100px);
     --gc381-fleet:var(--gc381-effective);
     height:100%!important;min-height:0!important;
-    grid-template-rows:var(--gc381-banner) var(--gc381-toolbar) var(--gc381-effective) var(--gc381-fleet) var(--gc381-effective) minmax(145px,1fr) 19px!important;
+    grid-template-rows:var(--gc381-banner) var(--gc381-toolbar) var(--gc381-effective) var(--gc381-fleet) var(--gc381-effective) minmax(132px,1fr) 16px!important;
     padding:5px 12px 5px!important;
-    row-gap:5px!important;
+    row-gap:4px!important;
     align-content:stretch!important;
   }
   /* V122 desloca o controle de data para este slot; fixa-o na linha da data
@@ -301,7 +301,7 @@ html .gc124-route-bar#gc103RelatedBar {
   }
   html.gc118-exact #appTela .gc118-main .gc118-hero-copy{
     box-sizing:border-box!important;
-    padding:7px 23px!important;
+    padding:5px 20px!important;
     max-width:58%!important;
     width:58%!important;
     overflow:visible!important;
@@ -312,7 +312,7 @@ html .gc124-route-bar#gc103RelatedBar {
     line-height:1.25!important;
   }
   html.gc118-exact #appTela .gc118-main .gc118-hero h2{
-    font-size:clamp(24px,3.3dvh,31px)!important;
+    font-size:clamp(22px,3.1dvh,29px)!important;
     line-height:1.05!important;
     margin:3px 0 4px!important;
   }
@@ -352,12 +352,12 @@ html .gc124-route-bar#gc103RelatedBar {
   }
   html.gc118-exact #appTela .gc118-main .gc118-section{
     box-sizing:border-box!important;
-    padding:5px 10px!important;
+    padding:4px 9px!important;
     border-radius:13px!important;
   }
   html.gc118-exact #appTela .gc118-main .gc118-section-head{
-    height:21px!important;
-    margin-bottom:4px!important;
+    height:20px!important;
+    margin-bottom:3px!important;
   }
   html.gc118-exact #appTela .gc118-main .gc118-chart{
     padding:5px 12px 5px!important;
@@ -377,20 +377,37 @@ html .gc124-route-bar#gc103RelatedBar {
   html.gc118-exact #appTela .gc118-main .gc118-bar{
     max-height:calc(100% - 38px)!important;
   }
-}
-/* Para tela menor que a altura homologavel, priorizar conteúdo completo em vez de cortar texto. */
-@media (min-width:1100px) and (min-height:650px) and (max-height:699px) {
-  html.gc118-exact #appTela main,
-  html.gc118-exact #appTela main > section[data-view="inicio"].gc118-home{
-    height:auto!important;
-    max-height:none!important;
-    overflow-y:auto!important;
+  html.gc118-exact #appTela main > section[data-view="inicio"].gc118-home:not(.hidden) > .gc118-main{
+    display:grid!important;box-sizing:border-box!important;
+    grid-auto-rows:0!important;column-gap:8px!important;
+    align-items:stretch!important;justify-items:stretch!important;
   }
-  html.gc118-exact #appTela main section[data-view="inicio"].gc118-home .gc118-main{
-    min-height:785px!important;
-    height:auto!important;
-    --gc381-banner:145px;
+  html.gc118-exact #appTela .gc118-main > .gc118-section:nth-of-type(2){grid-row:3!important;grid-column:1/-1!important}
+  html.gc118-exact #appTela .gc118-main > .gc118-section:nth-of-type(3){grid-row:4!important;grid-column:1/-1!important}
+  html.gc118-exact #appTela .gc118-main > .gc118-observacoes{grid-row:5!important;grid-column:1/-1!important}
+  html.gc118-exact #appTela .gc118-main > .gc118-bottom{grid-row:6!important;grid-column:1/-1!important}
+  html.gc118-exact #appTela .gc118-main > .gc381-footer{grid-row:7!important;grid-column:1/-1!important}
+  html.gc118-exact #appTela .gc118-main .gc118-section-head strong{font-size:14px!important}
+  html.gc118-exact #appTela .gc118-main .gc118-section-head strong::before{
+    width:17px!important;height:17px!important;font-size:10px!important;margin-right:6px!important;
   }
+  html.gc118-exact #appTela .gc118-main .gc118-grid{gap:7px!important}
+  html.gc118-exact #appTela .gc118-main .gc118-grid button.gc118-metric{
+    box-sizing:border-box!important;
+    min-height:0!important;height:100%!important;max-height:none!important;
+    padding:4px 8px 4px 36px!important;row-gap:0!important;column-gap:4px!important;
+    border-radius:9px!important;
+  }
+  html.gc118-exact #appTela .gc118-main .gc118-grid button.gc118-metric .gc118-metric-icon{
+    width:21px!important;height:21px!important;font-size:13px!important;
+    left:8px!important;border-radius:6px!important;
+  }
+  html.gc118-exact #appTela .gc118-main .gc118-metric-label{font-size:12px!important;line-height:1.08!important}
+  html.gc118-exact #appTela .gc118-main .gc118-metric small{font-size:10px!important;line-height:1.08!important}
+  html.gc118-exact #appTela .gc118-main .gc118-metric-value{font-size:21px!important}
+  html.gc118-exact #appTela .gc118-main .gc118-bars button.gc118-bar-col{padding:2px!important;min-height:0!important;gap:2px!important}
+  html.gc118-exact #appTela .gc118-main .gc118-bar{width:min(44px,65%)!important}
+  html.gc118-exact #appTela .gc118-main .gc118-hero-copy{min-height:0!important}
 }
 
 /* V387: isolamento do modo tela unica ao Quadro ATIVO.
