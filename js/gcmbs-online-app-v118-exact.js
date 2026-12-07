@@ -286,7 +286,7 @@ function obsModalActiveR15(){
 }
 function obsCloseR15(){
  const modal=document.getElementById('quadroModal');
- if(obsModalActiveR15()){
+ if(modal?.dataset.obsDiaR15 && obsDefsR15[modal.dataset.obsDiaR15] && document.getElementById('quadroModalTitulo')?.textContent===obsDefsR15[modal.dataset.obsDiaR15].title+' do dia'){
   modal.classList.add('hidden');
   document.getElementById('quadroModalLista')?.replaceChildren();
   obsSetTextR15(document.getElementById('quadroModalMeta'),'');
@@ -453,7 +453,7 @@ function makeStructure(home){
    card.dataset.obsDiaR15=id;
    card.querySelector('.gc118-metric-icon').textContent=def.icon;
    card.querySelector('.gc118-metric-value').textContent='—';
-   card.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();obsOpenR15(id,main);void obsRefreshR15(main)});
+   card.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();void obsRefreshR15(main);obsOpenR15(id,main)});
    obs.append(card);
   }
 
