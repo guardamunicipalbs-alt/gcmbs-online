@@ -18,12 +18,26 @@ const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const text=v=>String(v??'').replace(/\s+/g,' ').trim();
 const norm=v=>text(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// R16: não usar o zero inicial do DOM oculto como dado confirmado.
+let quadroR16=null;
+const dateR16=()=>document.querySelector('.gc118-date')?.value||document.getElementById('quadroData')?.value||'';
+const tokenR16=()=>localStorage.getItem('gcmbs.mobile.token')||'';
 const n=id=>{
-  const el=document.getElementById(id);
-  if(!el)return 0;
-  const m=text(el.textContent).replace(',','.').match(/-?\d+(?:\.\d+)?/);
-  return m?Number(m[0]):0;
+ const token=tokenR16(),date=dateR16();
+ return token&&quadroR16?.token===token&&quadroR16?.date===date&&Number.isSafeInteger(quadroR16.valores?.[id])?quadroR16.valores[id]:'—';
 };
+document.addEventListener('gcmbs:quadro-confirmado-r16',e=>{
+ const b=e.detail,token=tokenR16();
+ if(!token||b?.data!==dateR16())return;
+ if(b.erro){quadroR16=null;}else if(b.valores&&Object.values(b.valores).every(x=>Number.isSafeInteger(x)&&x>=0)){
+  quadroR16={token,date:b.data,valores:{...b.valores}};
+ }else return;
+ const main=document.querySelector('.gc118-main');
+ if(main){for(const id of ['qAtivos','qAfastados','qFerias','qViaturasTotal','qViaturasDisponiveis','qViaturasUso','qViaturasBaixadas','qViaturasManut'])cardValue(main,id,n(id));renderBars(main,extrasCache.value)}
+});
+function resetQuadroR16(){quadroR16=null;const main=document.querySelector('.gc118-main');if(main){for(const id of ['qAtivos','qAfastados','qFerias','qViaturasTotal','qViaturasDisponiveis','qViaturasUso','qViaturasBaixadas','qViaturasManut'])cardValue(main,id,'—');renderBars(main,extrasCache.value)}}
+window.addEventListener('storage',e=>{if(e.key==='gcmbs.mobile.token'||e.key===null)resetQuadroR16()});
+document.addEventListener('click',e=>{if(e.target?.closest?.('#sair'))resetQuadroR16()},true);
 const sourceCard=id=>{
   const e=document.getElementById(id);
   return e&&e.closest('[data-quadro-detail],.dashboard-card,button,.card');
@@ -466,6 +480,8 @@ function makeStructure(home){
       originalDate.dispatchEvent(new Event('change',{bubbles:true}));
     }
     extrasCache.date='';
+    for(const id of ['qAtivos','qAfastados','qFerias','qViaturasTotal','qViaturasDisponiveis','qViaturasUso','qViaturasManut'])cardValue(main,id,n(id));
+    renderBars(main,extrasCache.value);
     void obsRefreshR15(main);
     setTimeout(update,80);
   });
@@ -477,7 +493,7 @@ function makeStructure(home){
 
 function cardValue(main,id,value){
   const b=main.querySelector(`.gc118-metric[data-gc118-id="${id}"] .gc118-metric-value`);
-  if(b)b.textContent=String(value);
+  if(b&&b.textContent!==String(value))b.textContent=String(value);
 }
 
 function renderBars(main,extras){
@@ -528,7 +544,7 @@ async function update(){
 
   void obsRefreshR15(main);
   const heroTitle=$('.gc118-hero h2',main);
-  if(heroTitle)heroTitle.textContent=greeting();
+  if(heroTitle&&heroTitle.textContent!==greeting())heroTitle.textContent=greeting();
 
   ['qAtivos','qAfastados','qFerias','qViaturasTotal','qViaturasDisponiveis','qViaturasUso','qViaturasBaixadas','qViaturasManut']
     .forEach(id=>cardValue(main,id,n(id)));
