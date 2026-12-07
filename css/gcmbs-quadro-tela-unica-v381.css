@@ -28,22 +28,22 @@
     display:block!important;
     height:calc(100dvh - 50px)!important;
     max-height:calc(100dvh - 50px)!important;
-    overflow:hidden!important;
+    overflow-y:auto!important;overflow-x:hidden!important;
     padding:0!important;margin:0!important;
   }
   html.gc118-exact #appTela main section[data-view="inicio"] .gc118-main{
     box-sizing:border-box!important;
     display:grid!important;
     grid-template-columns:minmax(0,1fr) auto!important;
-    grid-template-rows:var(--gc381-banner) var(--gc381-toolbar) var(--gc381-effective) var(--gc381-fleet) minmax(0,1fr) 19px!important;
+    grid-template-rows:var(--gc381-banner) var(--gc381-toolbar) var(--gc381-effective) var(--gc381-fleet) var(--gc381-effective) minmax(145px,1fr) 19px!important;
     --gc381-banner:clamp(114px,20dvh,151px);
     --gc381-toolbar:42px;
     --gc381-effective:clamp(97px,14dvh,111px);
     --gc381-fleet:clamp(97px,14dvh,111px);
     width:100%!important;
     max-width:none!important;
-    height:100%!important;
-    min-height:0!important;
+    height:auto!important;
+    min-height:100%!important;
     padding:8px 12px 5px!important;
     margin:0!important;
     row-gap:7px!important;
@@ -98,6 +98,9 @@
   }
   html.gc118-exact #appTela .gc118-main>.gc118-section:nth-of-type(3){
     grid-column:1/-1!important;grid-row:4!important;
+  }
+  html.gc118-exact #appTela .gc118-main>.gc118-section.gc118-observacoes{
+    grid-column:1/-1!important;grid-row:5!important;
   }
   html.gc118-exact #appTela .gc118-main .gc118-section-head{
     height:24px!important;flex:none!important;
@@ -159,7 +162,7 @@
     font-size:23px!important;line-height:1!important;
   }
   html.gc118-exact #appTela .gc118-main>.gc118-bottom{
-    grid-row:5!important;grid-column:1/-1!important;
+    grid-row:6!important;grid-column:1/-1!important;
     height:100%!important;min-height:0!important;
     margin:0!important;padding:0!important;
     display:block!important;
@@ -187,7 +190,7 @@
   }
   html.gc118-exact #appTela .gc118-main>.gc381-footer{
     display:flex!important;align-items:center!important;
-    grid-row:6!important;grid-column:1/-1!important;
+    grid-row:7!important;grid-column:1/-1!important;
     min-height:0!important;
     font-size:10px!important;color:#66839c!important;
     border-radius:7px!important;padding:0 9px!important;
@@ -355,7 +358,7 @@ html .gc124-route-bar#gc103RelatedBar {
     overflow-y:auto!important;
   }
   html.gc118-exact #appTela main section[data-view="inicio"].gc118-home .gc118-main{
-    min-height:690px!important;
+    min-height:785px!important;
     height:auto!important;
     --gc381-banner:145px;
   }
@@ -486,3 +489,7 @@ html.gc118-exact #appTela .gc118-main .gc118-bars button.gc118-bar-col b,
 html.gc118-exact #appTela .gc118-main .gc118-bars button.gc118-bar-col small{
   pointer-events:none!important;
 }
+
+/* Observações do Dia R15: mesmo padrão dos quatro indicadores de efetivo. */
+html.gc118-exact #appTela .gc118-main .gc118-observacoes .gc118-metric.purple{border-left-color:#8746d9!important}
+html.gc118-exact #appTela .gc118-main .gc118-observacoes .gc118-metric.purple .gc118-metric-icon{background:#f0e7ff!important;color:#8746d9!important}
