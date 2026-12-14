@@ -73,6 +73,14 @@ const css=[
 '#gcBankModern .gcb-cls.c100{background:#d6efc5;color:#265b20}',
 '#gcBankModern .gcb-note{font-size:11px;color:#526984;padding:5px 8px}',
 '#gcBankModern .gcb-ledger{min-width:680px}',
+'#gcBankModern .gcb-ledger tr.gcb-in td{background:#e6f3e8;color:#24683b;font-weight:700}',
+'#gcBankModern .gcb-ledger tr.gcb-out td{background:#fff2d6;color:#92600c;font-weight:700}',
+'#gcBankModern .gcb-transfer-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}',
+'#gcBankModern .gcb-transfer-summary>div{padding:9px;border-radius:7px;background:#eef3f8;overflow-wrap:anywhere}',
+'#gcBankModern .gcb-transfer-summary .gcb-in{background:#e6f3e8;color:#24683b}',
+'#gcBankModern .gcb-transfer-summary .gcb-out{background:#fff2d6;color:#92600c}',
+'#gcBankModern .gcb-transfer-summary b{display:block;font-size:18px}',
+'@media(max-width:480px){#gcBankModern .gcb-transfer-summary{grid-template-columns:1fr}}',
 'section[data-view="banco"].gc-bank-modern:not(.gc-bank-details)>:not(.gc-bank-top):not(#gcBankModern){display:none!important}',
 'section[data-view="banco"].gc-bank-modern:not(.gc-bank-details) .gc-bank-top>:not(.toolbar):not(:has(#bhCompetenciaFiltro)):not(:has(#gcBankMode)){display:none!important}',
 'section[data-view="banco"].gc-bank-modern:not(.gc-bank-details) .gc-bank-top .toolbar>:not(label):not(#gcBankMode):not(:has(#bhCompetenciaFiltro)):not(:has(#bhGcmFiltro)):not(:has(#bhGcmFiltroV136)){display:none!important}',
@@ -147,6 +155,30 @@ function projection(credit50,credit100,debit,carry){
  const net=Math.max(0,credit50+credit100+carry.fifty+carry.hundred-debit);
  return {pay:Math.min(5040,net),excess:Math.max(0,net-5040)};
 }
+function transferPresentation(records,rows,c){
+ const invalid={ok:false,incoming:[],outgoing:[],mirrors:[],extra:0,received:0};
+ if(!Array.isArray(records))return invalid;
+ const validComp=v=>/^20\d{2}-(0[1-9]|1[0-2])$/.test(String(v));
+ const seen=new Map(),incoming=[],outgoing=[],mirrors=[];let extra=0,received=0;
+ for(const r of records){
+  const id=String(r.id??''),o=r.origem,d=r.destino;
+  if(!id||!validComp(o)||!validComp(d)||o>=d||(o!==c&&d!==c))return invalid;
+  const amounts=[r.horas50,r.horas100].map(x=>x===null||x===undefined||x===''?NaN:Number(x)*60);
+  if(amounts.some(x=>!Number.isSafeInteger(Math.round(x))||x<0||Math.abs(x-Math.round(x))>1e-6))return invalid;
+  const sig=JSON.stringify([o,d,...amounts,r.motivo]);if(seen.has(id)){if(seen.get(id)!==sig)return invalid;continue}seen.set(id,sig);
+  for(let i=0;i<2;i++){
+   const min=Math.round(amounts[i]);if(!min)continue;
+   const cls=i===0?'50':'100',item={id,origem:o,destino:d,min,cls,motivo:String(r.motivo||'')};
+   if(d===c){
+    received+=min;
+    const candidates=rows.map((m,j)=>({m,j})).filter(({m,j})=>!mirrors.some(x=>x.index===j)&&m.natureza==='CREDITO'&&m.classe===cls&&m.minutos===min&&m.competencia_origem===o&&(/EXCEDENTE_COMPETENCIA|TRANSPORTE|FOLHA_PAGAMENTO_LIMITE|FOLHA_PAGAMENTO_BANCO_HORAS/.test(String(m.tipo||'')+' '+String(m.origem||''))));
+    if(candidates.length>1)return invalid;
+    if(candidates.length===1){mirrors.push({index:candidates[0].j,item});}else{incoming.push(item);extra+=min;}
+   }else outgoing.push(item);
+  }
+ }
+ return {ok:true,incoming,outgoing,mirrors,extra,received};
+}
 function paint(panel,provider,c,gid,ledger,payroll,loading){
  const g=payroll?.guard||(provider.guardas()||[]).find(x=>Number(x.id||x.guarda_id)===gid)||{};
  const row=Number(payroll?.row?.id)===gid?payroll.row:null;
@@ -167,14 +199,37 @@ function paint(panel,provider,c,gid,ledger,payroll,loading){
  const night=row?.adicionalNoturno??(payroll?.night?String(payroll.night)+(payroll.nightSource==='PREFERENCIA'?' (padrão)':' (ajuste)'):'—');
  const dayGroups=[];for(const d of days){const key=d.slice(0,7);const prev=dayGroups.at(-1);if(prev?.key===key)prev.n++;else dayGroups.push({key,n:1})}
  const stamp=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Fortaleza',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const p=k=>stamp.find(x=>x.type===k)?.value;const today=p('year')+'-'+p('month')+'-'+p('day');
+ const transport=transferPresentation(payroll?.transfers,ledger.rows,c);
+ const ledgerNet=ledger.credit50+ledger.credit100-ledger.debit;
+ const net=valid&&transport.ok?ledgerNet+transport.extra:null;
+ const transferLabel=x=>x.motivo==='FERIAS'?'Transporte por férias':'Excedente transportado';
+ const originLabel=x=>'Origem: '+titleMonth(x.origem);
+ const destinationLabel=x=>'Destino: '+titleMonth(x.destino);
+ const transferEntry=(x,dir)=>({i:'—',gcm:war,qt:h(x.min),cls:x.cls+'%',date:'—',reason:dir==='in'?'Transporte recebido':transferLabel(x),obs:dir==='in'?originLabel(x):destinationLabel(x),style:dir==='in'?'gcb-in':'gcb-out'});
  const entries=ledger.rows.map((r,i)=>{const d=describeEntry(r);const obs=[d.obs,r.natureza==='DEBITO'?'DÉBITO':'',String(r.data_fato||'').slice(0,10)>today?'PREVISTO':''].filter(Boolean).join(' · ');return {i:i+1,gcm:war,qt:h((r.natureza==='DEBITO'?-1:1)*r.minutos),cls:r.classe+'%',date:date(r.data_fato),reason:d.reason,obs:obs||'—'}});
- panel.innerHTML='<div class="gcb-head"><h2>Folha de Pagamento / Banco de Horas — '+e(titleMonth(c))+' <small style="font-size:11px;color:white!important">R3</small></h2><div class="gcb-actions"><button type="button" data-gcb-print>Imprimir / PDF</button><button type="button" data-gcb-csv>Excel (CSV)</button></div></div>'+
+ if(transport.ok){
+  for(const m of transport.mirrors){const x=entries[m.index];Object.assign(x,{reason:'Transporte recebido',obs:originLabel(m.item),style:'gcb-in'})}
+  entries.unshift(...transport.incoming.map(x=>transferEntry(x,'in')));
+  entries.forEach((x,i)=>x.i=i+1);
+  entries.push(...transport.outgoing.map(x=>transferEntry(x,'out')));
+  if(net!==null&&payroll?.status==='ABERTA'&&!transport.outgoing.length&&net>5040)entries.push({i:'—',gcm:war,qt:h(net-5040),cls:'—',date:'—',reason:'Excedente a transportar (prévia)',obs:'Destino ainda não confirmado',style:'gcb-out'});
+ }
+ const summaryItems=[];
+ if(transport.ok){
+  for(const x of [...transport.incoming,...transport.mirrors.map(m=>m.item)])summaryItems.push({label:'Transporte recebido de '+titleMonth(x.origem)+' · '+x.cls+'%',value:h(x.min),style:'gcb-in'});
+  if(net!==null)summaryItems.push({label:'Saldo líquido da competência',value:h(net),style:''});
+  if(row&&num(row.horasPagaveis)!==null)summaryItems.push({label:'Horas contabilizadas na folha',value:h(Math.round(Number(row.horasPagaveis)*60)),style:''});
+  for(const x of transport.outgoing)summaryItems.push({label:transferLabel(x)+' para '+titleMonth(x.destino)+' · '+x.cls+'%',value:h(x.min),style:'gcb-out'});
+  if(net!==null&&payroll?.status==='ABERTA'&&!transport.outgoing.length&&net>5040)summaryItems.push({label:'Excedente a transportar (prévia) · destino não confirmado',value:h(net-5040),style:'gcb-out'});
+ }
+ const transferHtml=summaryItems.length?'<div class="gcb-transfer-summary">'+summaryItems.map(x=>'<div class="'+x.style+'">'+e(x.label)+'<b>'+e(x.value)+'</b></div>').join('')+'</div>':(!loading&&!transport.ok?'<div class="gcb-note">Transportes não confirmados nesta consulta.</div>':'');
+ panel.innerHTML='<div class="gcb-head"><h2>Folha de Pagamento / Banco de Horas — '+e(titleMonth(c))+' <small style="font-size:11px;color:white!important">R4</small></h2><div class="gcb-actions"><button type="button" data-gcb-print>Imprimir / PDF</button><button type="button" data-gcb-csv>Excel (CSV)</button></div></div>'+
  '<div class="gcb-strip"><span class="gcb-field"><b>GCM:</b> '+e(name)+'</span><span class="gcb-field"><b>Nome de guerra:</b> '+e(war)+'</span><span class="gcb-field gcb-vac"><b>Mês de férias:</b> '+e(monthName(row?.mes_ferias??g.mes_ferias))+'</span><span class="gcb-field"><b>Competência:</b> '+e(date(days[0]))+' a '+e(date(days.at(-1)))+'</span></div>'+
  '<div class="gcb-upper"><div class="gcb-block"><div class="gcb-bar">Dias trabalhados</div><div class="gcb-scroll"><table class="gcb-calendar"><thead><tr>'+dayGroups.map(x=>'<th class="gcb-month" colspan="'+x.n+'">'+e(titleMonth(x.key))+'</th>').join('')+'</tr><tr>'+days.map(d=>'<th title="'+e(date(d))+'">'+e(d.slice(8))+'</th>').join('')+'</tr></thead><tbody><tr>'+days.map(d=>{const mark=dayMark(d,row,payroll);return '<td class="'+mark.style+'" title="'+e(date(d))+'">'+e(mark.val)+'</td>'}).join('')+'</tr></tbody></table></div><div class="gcb-note">'+(row?'X = registro da folha fechada · - = sem marcação · férias permanecem em branco.':payroll&&payroll.status!=='FECHADA'?'X = presença registrada · P = escala prevista · F = falta registrada · D = dispensado · · = sem informação.':'· = marcação da folha não disponível nesta consulta.')+'</div></div>'+
- '<div class="gcb-block gcb-summary"><div class="gcb-bar">Resumo final</div><div class="gcb-scroll"><table><thead><tr><th class="gcb-extras" colspan="6">EXTRAS</th><th class="gcb-other" colspan="2">OUTROS</th></tr><tr><th>QT 50%</th><th>VALOR 50%</th><th>QT 100%</th><th>VALOR 100%</th><th>QT TOTAL</th><th>VALOR TOTAL</th><th>FALTAS</th><th>ADICIONAL NOTURNO</th></tr></thead><tbody><tr><td>'+qtd(fifty)+'</td><td class="gcb-money">'+moeda(val50)+'</td><td>'+qtd(hundred)+'</td><td class="gcb-money">'+moeda(val100)+'</td><td>'+qtd(total)+'</td><td class="gcb-money">'+moeda(valTotal)+'</td><td>'+qtd(absences)+'</td><td>'+e(night)+'</td></tr></tbody></table></div><div class="gcb-note">'+e(state)+' · Débitos do banco: '+(valid?h(ledger.debit):'—')+' · Saldo: '+(row||payroll?.status==='FECHADA'?(valid?h(ledger.credit50+ledger.credit100-ledger.debit):'—'):(complete?h(ledger.credit50+ledger.credit100+carry.fifty+carry.hundred-ledger.debit):'—'))+e(carryNote)+'</div></div></div>'+
- '<div class="gcb-block"><div class="gcb-bar">Lançamentos da competência · '+entries.length+' ativos</div><div class="gcb-scroll"><table class="gcb-ledger"><thead><tr><th>Nº</th><th>GCM</th><th>QT/H</th><th>Classe</th><th>Data</th><th>Local / Motivo</th><th>Observações</th></tr></thead><tbody>'+entries.map(x=>'<tr><td>'+x.i+'</td><td>'+e(x.gcm)+'</td><td>'+e(x.qt)+'</td><td><span class="gcb-cls '+(x.cls==='100%'?'c100':'')+'">'+e(x.cls)+'</span></td><td>'+e(x.date)+'</td><td>'+e(x.reason)+'</td><td>'+e(x.obs)+'</td></tr>').join('')+(entries.length?'':'<tr><td colspan="7">Nenhum lançamento ativo nesta competência.</td></tr>')+'</tbody></table></div><div class="gcb-note">'+(ledger.conflict?'ATENÇÃO: há movimentos inválidos ou conflitantes. Confira no histórico original; os totais do banco não foram apresentados. ':'')+'A classe vem do registro, não da data. A folha fechada e o banco de horas podem ter totais diferentes. Excluídos e estornados permanecem na conferência.</div></div>';
+ '<div class="gcb-block gcb-summary"><div class="gcb-bar">Resumo final</div><div class="gcb-scroll"><table><thead><tr><th class="gcb-extras" colspan="6">EXTRAS</th><th class="gcb-other" colspan="2">OUTROS</th></tr><tr><th>QT 50%</th><th>VALOR 50%</th><th>QT 100%</th><th>VALOR 100%</th><th>QT TOTAL</th><th>VALOR TOTAL</th><th>FALTAS</th><th>ADICIONAL NOTURNO</th></tr></thead><tbody><tr><td>'+qtd(fifty)+'</td><td class="gcb-money">'+moeda(val50)+'</td><td>'+qtd(hundred)+'</td><td class="gcb-money">'+moeda(val100)+'</td><td>'+qtd(total)+'</td><td class="gcb-money">'+moeda(valTotal)+'</td><td>'+qtd(absences)+'</td><td>'+e(night)+'</td></tr></tbody></table></div><div class="gcb-note">'+e(state)+' · Débitos do banco: '+(valid?h(ledger.debit):'—')+' · Saldo: '+(net!==null?h(net):'—')+e(carryNote)+'</div></div></div>'+
+ '<div class="gcb-block"><div class="gcb-bar">Lançamentos da competência · '+(ledger.rows.length+(transport.ok?transport.incoming.length:0))+' ativos</div><div class="gcb-scroll"><table class="gcb-ledger"><thead><tr><th>Nº</th><th>GCM</th><th>QT/H</th><th>Classe</th><th>Data</th><th>Local / Motivo</th><th>Observações</th></tr></thead><tbody>'+entries.map(x=>'<tr class="'+(x.style||'')+'"><td>'+x.i+'</td><td>'+e(x.gcm)+'</td><td>'+e(x.qt)+'</td><td><span class="gcb-cls '+(x.cls==='100%'?'c100':'')+'">'+e(x.cls)+'</span></td><td>'+e(x.date)+'</td><td>'+e(x.reason)+'</td><td>'+e(x.obs)+'</td></tr>').join('')+(entries.length?'':'<tr><td colspan="7">Nenhum lançamento ativo nesta competência.</td></tr>')+'</tbody></table></div>'+transferHtml+'<div class="gcb-note">'+(ledger.conflict?'ATENÇÃO: há movimentos inválidos ou conflitantes. Confira no histórico original; os totais do banco não foram apresentados. ':'')+'A classe vem do registro, não da data. A folha fechada e o banco de horas podem ter totais diferentes. Excluídos e estornados permanecem na conferência.</div></div>';
  panel.querySelector('[data-gcb-print]').onclick=()=>{document.body.classList.add('gc-bank-print');window.addEventListener('afterprint',()=>document.body.classList.remove('gc-bank-print'),{once:true});window.print();document.body.classList.remove('gc-bank-print')};
- panel.querySelector('[data-gcb-csv]').onclick=()=>downloadCsv([['GCM','Competência','Origem do resumo','QT 50%','Valor 50%','QT 100%','Valor 100%','QT total','Valor total','Faltas','Adicional noturno'],[name,c,state,qtd(fifty),moeda(val50),qtd(hundred),moeda(val100),qtd(total),moeda(valTotal),qtd(absences),night],[],['Saldo transportado','Origem','50%','100%'],...(!row&&carry.ok?carry.items.map(x=>[x.id,x.origem,h(x.fifty),h(x.hundred)]):[]),[carryNote],[],['Nº','GCM','QT/H','Classe','Data','Local / Motivo','Observações'],...entries.map(x=>[x.i,x.gcm,x.qt,x.cls,x.date,x.reason,x.obs])],'GCMBS_Banco_'+c+'.csv');
+ panel.querySelector('[data-gcb-csv]').onclick=()=>downloadCsv([['GCM','Competência','Origem do resumo','QT 50%','Valor 50%','QT 100%','Valor 100%','QT total','Valor total','Faltas','Adicional noturno'],[name,c,state,qtd(fifty),moeda(val50),qtd(hundred),moeda(val100),qtd(total),moeda(valTotal),qtd(absences),night],[],['Saldo transportado','Origem','50%','100%'],...summaryItems.map(x=>[x.label,x.value]),[carryNote],[],['Nº','GCM','QT/H','Classe','Data','Local / Motivo','Observações'],...entries.map(x=>[x.i,x.gcm,x.qt,x.cls,x.date,x.reason,x.obs])],'GCMBS_Banco_'+c+'.csv');
 }
 export function renderBankModern(provider){
  const section=document.querySelector('section[data-view="banco"]');if(!section||section.classList.contains('hidden')||!provider.session)return;
