@@ -28,7 +28,7 @@
   loadScript('js/hf83-justificativas-protected-route.js?v=100154','gc83-justificativas');
   loadScript('js/gcmbs-justificativas-any-file-v134.js?v=100154','gc134-justificativas-any-file');
   loadScript('js/hf84-utf8-branding-fix.js?v=100084','gc84-utf8-branding');
-  loadScript('js/gcmbs-cumulative-v102.js?v=100111','gc102-cumulative');
+  loadScript('js/gcmbs-cumulative-v102.js?v=20261214-login-3d-r3','gc102-cumulative');
   loadScript('js/gcmbs-desktop-parity-v103.js?v=100124','gc103-desktop-parity');
   if(!document.querySelector("#loginTela[data-login-desktop]")) loadScript('js/gcmbs-v131-login-mobile-online.js?v=100147','gc131-login-mobile');
   if(!document.querySelector("#loginTela[data-login-desktop]")) loadScript('js/gcmbs-login-hero-fallback-v140.js?v=100147','gc140-login-fallback');
