@@ -73,7 +73,13 @@ body.restored .controls{opacity:1}
 .main.noAside .person{font-size:30px}
 .main.noAside .postHead{font-size:29px}
 body.restored .controls{opacity:1}
+
+/* R6 opt-in: local animated media background; normal display is unchanged. */
+#tvAmbient{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:fill;pointer-events:none;z-index:0}
+body.tvMedia #stage{z-index:1;background:radial-gradient(ellipse at top,rgba(14,67,128,.85),rgba(8,29,67,.84) 30%,rgba(2,11,32,.8) 75%)}
+body.tvMedia .controls{z-index:5}
 </style></head><body>
+<video id="tvAmbient" class="hidden" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
 <div id="controls" class="controls hidden"><button id="full" type="button" title="Maximizar ou restaurar">⛶ Tela cheia</button><button id="restore" type="button">Restaurar</button><button id="disconnect" type="button">Desvincular</button></div>
 <section id="setup" class="setup"><img src="../icon.png" alt="Escudo oficial"><h1>GCMBS · Painel Operacional TV</h1><div id="tvSetup"><p>Vincule esta televisão com um código gerado pelo Comando. Nenhuma senha administrativa será armazenada na TV.</p><form id="pairForm"><input id="pairCode" aria-label="Código de vinculação" maxlength="19" autocomplete="off" autocapitalize="characters" placeholder="CÓDIGO DA TV" required><button type="submit">Vincular televisão</button></form><p><a href="?admin=1">Gerar código (Comando)</a></p></div><div id="adminSetup" class="hidden"><p>Abra esta página no mesmo navegador em que o Comando está autenticado no GCMBS Online.</p><button id="generate" type="button">Gerar código de vinculação</button><div id="code" class="code"></div><p>O código é válido por 5 minutos e só pode ser usado uma vez. A autorização da TV não expira: permanece válida enquanto o responsável mantiver a permissão e não houver revogação.</p><button id="revoke" type="button">Revogar minhas TVs</button><p><a href="../">Entrar no GCMBS Online</a> · <a href="./">Voltar ao painel</a></p></div><p id="message" class="error" role="status"></p></section>
 <div id="stage" class="hidden"><header class="header"><div class="crestCell"><img class="crest" src="../icon.png" alt="Escudo oficial da Guarda Civil Municipal"></div><div class="brand"><h1>GUARDA CIVIL MUNICIPAL</h1><p>BREJO SANTO – CEARÁ</p></div><div class="clock"><strong id="clock">--:--</strong><span id="date">—</span></div></header><div class="title">ESCALA OPERACIONAL DO DIA</div><main class="main" id="main"><section class="turn"><h2>SERVIÇO A <small>07h às 19h</small></h2><div id="turnA"></div></section><section class="turn"><h2>SERVIÇO B <small>19h às 07h</small></h2><div id="turnB"></div></section><aside class="aside hidden" id="aside"><section class="panel abs hidden" id="absencePanel"><h2>FALTAS DO DIA</h2><div id="absences"></div></section><section class="panel hidden" id="birthdayPanel"><h2>ANIVERSARIANTES</h2><div id="birthdays"></div></section></aside></main><section class="event hidden" id="eventPanel"><div class="eventTitle">EVENTO DO DIA</div><div id="events" class="eventList"></div></section><footer class="footer"><span id="status" class="status">● CONECTANDO</span><span id="update">Atualização: Online + 1 minuto</span><strong id="tvMode">SIGE-GCM 10.0 · TV R5</strong></footer></div>
@@ -87,7 +93,7 @@ var q=function(id){return document.getElementById(id)}, token='', snapshot=null,
 var wakeLock=null,wakePending=false,wakeEpoch=0,wakeRetryAt=0;
 function wakeVisible(){return !document.hidden&&!document.webkitHidden&&document.visibilityState!=='hidden'}
 function wakeWanted(){return !!(token&&snapshot&&wakeVisible())}
-function wakeStatus(label,detail){var e=q('tvMode');e.textContent='SIGE-GCM 10.0 · TV R5'+(label?' · '+label:'');e.title=detail||''}
+function wakeStatus(label,detail){if(tvMediaEnabled)return;var e=q('tvMode');e.textContent='SIGE-GCM 10.0 · TV R5'+(label?' · '+label:'');e.title=detail||''}
 function wakeRelease(lock){if(!lock||lock.released)return;try{var p=lock.release();if(p&&p.catch)p.catch(function(){})}catch(e){}}
 function wakeStop(){wakeEpoch++;var lock=wakeLock;wakeLock=null;wakeRetryAt=0;wakeRelease(lock);wakeStatus('','Tela ativa suspensa')}
 function wakeTry(force){
@@ -118,6 +124,38 @@ function wakeStart(){
  // Real remote/user input can retry a rejected request; never fabricate input.
  document.addEventListener('keydown',function(e){if(e.isTrusted!==false)wakeTry(false)});
  document.addEventListener('click',function(e){if(e.isTrusted!==false)wakeTry(false)});
+}
+// R6 experimental media mode: opt-in only, no third-party media, no fake remote input.
+var tvMediaEnabled=/(?:\?|&)modo=video(?:&|$)/.test(location.search),tvMedia=null,tvMediaPending=false,tvMediaRetry=0,tvMediaTick=0,tvMediaStatus='VÍDEO INICIANDO';
+function mediaStatus(label,detail){tvMediaStatus=label;var e=q('tvMode');e.textContent='SIGE-GCM 10.0 · TV R6 · '+label;e.title=detail||''}
+function mediaStop(){if(tvMedia){tvMedia.pause();tvMedia.classList.add('hidden')}document.body.classList.remove('tvMedia');tvMediaRetry=0;tvMediaTick=0}
+function mediaTry(force){
+ if(!tvMediaEnabled||!wakeWanted()||tvMediaPending)return;
+ if(!force&&Date.now()<tvMediaRetry)return;
+ if(!tvMedia){
+  tvMedia=q('tvAmbient');tvMedia.muted=true;tvMedia.defaultMuted=true;tvMedia.loop=true;
+  tvMedia.addEventListener('timeupdate',function(){if(!wakeWanted()||tvMedia.paused)return;tvMediaTick=Date.now();if(tvMediaStatus!=='VÍDEO ATIVO')mediaStatus('VÍDEO ATIVO','Reprodução local confirmada; proteção nativa ainda pode prevalecer.')});
+  tvMedia.addEventListener('error',function(){tvMediaPending=false;tvMediaRetry=Date.now()+60000;mediaStatus('VÍDEO LIMITADO','Formato ou reprodução não suportado; painel permanece disponível.');tvMedia.classList.add('hidden');document.body.classList.remove('tvMedia')});
+  tvMedia.src='data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAM5bW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAmR0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAKAAAABgAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHcbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABh21pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAUdzdGJsAAAAu3N0c2QAAAAAAAAAAQAAAKthdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAKAAYABIAAAASAAAAAAAAAABFUxhdmM2MS4xOS4xMDEgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAAMWF2Y0MBQsAM/+EAGGdCwAymEQo2wEQAAAMABAAAAwAQPFCoRgEABmjIQgRLIAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAALsAAAAAAAAABhzdHRzAAAAAAAAAAEAAAAEAAAgAAAAABhzdHNzAAAAAAAAAAIAAAABAAAAAwAAABxzdHNjAAAAAAAAAAEAAAABAAAABAAAAAEAAAAkc3RzegAAAAAAAAAAAAAABAAAAFIAAAALAAAAUwAAAAsAAAAUc3RjbwAAAAAAAAABAAADaQAAAGF1ZHRhAAAAWW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALGlsc3QAAAAkqXRvbwAAABxkYXRhAAAAAQAAAABMYXZmNjEuNy4xMDMAAAAIZnJlZQAAAMNtZGF0AAAATmWIggKeIxQABS/jgACE9HAAEG+++++eQUAAQuY4AB2OAAIBVy3331111109dddddddddPXXXXXXXXXT11111111109dddddddddPXXXXgAAAAdBmhwEvB7AAAAAT2WIgQCviMUAAWqY4AAhKRwABBDvvvvnkFAAENCOAAejgACAnct999dddddPXXXXXXXXXT11111111109dddddddddPXXXXXXXXXT11114AAAAAHQZocBLwewA==';
+ }
+ if(!tvMedia.paused&&!tvMedia.ended&&tvMediaTick&&Date.now()-tvMediaTick<12000)return;
+ tvMediaRetry=Date.now()+15000;tvMedia.classList.remove('hidden');document.body.classList.add('tvMedia');mediaStatus('VÍDEO INICIANDO','Tentando reprodução local contínua.');
+ function fail(){tvMediaPending=false;if(!wakeWanted()){mediaStop();return}mediaStatus('VÍDEO LIMITADO','Reprodução bloqueada; pressione Tela cheia para tentar novamente.');tvMedia.classList.add('hidden');document.body.classList.remove('tvMedia')}
+ try{
+  if(tvMedia.error)tvMedia.load();
+  if(!tvMedia.paused&&Date.now()-tvMediaTick>=12000)tvMedia.pause();
+  tvMediaPending=true;var p=tvMedia.play();
+  if(p&&p.then)p.then(function(){tvMediaPending=false;if(!wakeWanted())mediaStop()},fail);else tvMediaPending=false;
+ }catch(e){fail()}
+}
+function mediaStart(){
+ if(!tvMediaEnabled)return;
+ setInterval(function(){mediaTry(false)},5000);
+ document.addEventListener('visibilitychange',function(){if(wakeVisible())mediaTry(true);else mediaStop()});
+ document.addEventListener('webkitvisibilitychange',function(){if(wakeVisible())mediaTry(true);else mediaStop()});
+ window.addEventListener('pagehide',mediaStop);window.addEventListener('pageshow',function(){mediaTry(true)});
+ document.addEventListener('click',function(e){if(e.isTrusted!==false)mediaTry(true)});
+ document.addEventListener('keydown',function(e){if(e.isTrusted!==false)mediaTry(true)});
 }
 function storage(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
 function save(k,v){try{if(v)localStorage.setItem(k,v);else localStorage.removeItem(k)}catch(e){}}
@@ -158,10 +196,10 @@ function draw(s){snapshot=s;lastState=s.state;loadedAt=Date.now();if(s.state&&s.
 drawTurn('A',s.turns.A,s.unassigned);drawTurn('B',s.turns.B,s.unassigned);
 var abs=q('absences');abs.textContent='';var by={};(s.absences||[]).forEach(function(a){if(!by[a.nome])by[a.nome]=[];by[a.nome].push(a)});Object.keys(by).sort().forEach(function(n){var list=by[n],r=el('div','absRow'+(list.every(function(a){return a.classe==='JUSTIFICADA'})?' just':''),n);r.appendChild(el('span','',list.map(function(a){return (a.tipo==='EXTRA'?'EXTRA ':'SERVIÇO ')+a.turno+' · '+a.classe}).join(' | ')));abs.appendChild(r)});q('absencePanel').classList.toggle('hidden',!abs.children.length);
 var bd=q('birthdays');bd.textContent='';(s.birthdays||[]).forEach(function(n){bd.appendChild(el('div','birthday',n))});q('birthdayPanel').classList.toggle('hidden',!bd.children.length);var count=(abs.children.length?1:0)+(bd.children.length?1:0);q('aside').classList.toggle('hidden',!count);q('main').className='main '+(!count?'noAside':count===1?'onePanel':'twoPanels');
-var ev=q('events');ev.textContent='';(s.events||[]).forEach(function(e){var r=el('div','eventRow');r.appendChild(el('span','name',clean(e.nome)+(e.descricao?' | '+e.descricao:'')));r.appendChild(el('time','',fmtTime(e.inicio)+' às '+fmtTime(e.fim)));ev.appendChild(r)});q('eventPanel').classList.toggle('hidden',!ev.children.length);clock();showState(s.state);fit();setTimeout(fit,100);wakeTry(false)}
+var ev=q('events');ev.textContent='';(s.events||[]).forEach(function(e){var r=el('div','eventRow');r.appendChild(el('span','name',clean(e.nome)+(e.descricao?' | '+e.descricao:'')));r.appendChild(el('time','',fmtTime(e.inicio)+' às '+fmtTime(e.fim)));ev.appendChild(r)});q('eventPanel').classList.toggle('hidden',!ev.children.length);clock();showState(s.state);fit();setTimeout(fit,100);wakeTry(false);mediaTry(false)}
 function showState(s){if(!s)return;var st=q('status'),up=q('update'),now=Date.now()+timeOffset,age=s.publication_at?now-Date.parse(s.publication_at):Infinity;var good=s.completion_confirmed===true&&age<40*60000;st.className='status'+(good?'':' warn');st.textContent=good?'● GCMBS ONLINE':age>40*60000?'● ONLINE · SEM PUBLICAÇÃO RECENTE':'● ONLINE · CICLO NÃO CERTIFICADO';
 var next=s.cycle_at?Date.parse(s.cycle_at)+31*60000:0;up.textContent='Exibição: '+(loadedAt?timeText(loadedAt+timeOffset):'—')+' | Publicação: '+timeText(s.publication_at)+' | '+(next>now?'Próx. prevista '+timeText(next):'Aguardando novo ciclo')}
-function authLost(m){wakeStop();token='';save(KEY,'');snapshot=null;lastState=null;clearTimeout(refreshTimer);q('stage').classList.add('hidden');q('controls').classList.add('hidden');q('setup').classList.remove('hidden');msg(m)}
+function authLost(m){mediaStop();wakeStop();token='';save(KEY,'');snapshot=null;lastState=null;clearTimeout(refreshTimer);q('stage').classList.add('hidden');q('controls').classList.add('hidden');q('setup').classList.remove('hidden');msg(m)}
 function fail(s,c){if(c===401||c===403){authLost(s);return}if(snapshot){q('status').className='status warn';q('status').textContent='● CONEXÃO INDISPONÍVEL · ÚLTIMA ESCALA';q('update').textContent='Última exibição: '+timeText(loadedAt+timeOffset)}else msg(s+' Nova tentativa automática.')}
 function load(){if(!token||busy)return;busy=true;call('snapshot',token,null,function(r){busy=false;draw(r)},function(s,c){busy=false;fail(s,c)})}
 function poll(){if(!token||busy)return;if(!snapshot){load();return}busy=true;call('status',token,null,function(r){busy=false;var s=r.state;if(!s)return;timeOffset=Date.parse(s.server_at)-Date.now();showState(s);var now=Date.now()+timeOffset, pub=Date.parse(s.publication_at),oldPub=Date.parse(lastState&&lastState.publication_at),cycle=Date.parse(s.cycle_at),oldCycle=Date.parse(lastState&&lastState.cycle_at);
@@ -170,7 +208,7 @@ var changed=Number.isFinite(pub)&&(!Number.isFinite(oldPub)||pub>oldPub);
 var cycleChanged=Number.isFinite(cycle)&&(!Number.isFinite(oldCycle)||cycle>oldCycle);
 if(changed){clearTimeout(refreshTimer);refreshTimer=setTimeout(function(){load()},Math.max(0,pub+60000-now));}else if(Date.now()-loadedAt>=30*60000){load();}
 },function(s,c){busy=false;fail(s,c)})}
-function start(){if(booted)return;booted=true;wakeStart();setInterval(poll,60000);setInterval(clock,1000);window.addEventListener('resize',fit);document.addEventListener('fullscreenchange',fit);document.addEventListener('webkitfullscreenchange',fit);window.addEventListener('online',function(){wakeTry(false);poll()});clock()}
+function start(){if(booted)return;booted=true;wakeStart();mediaStart();setInterval(poll,60000);setInterval(clock,1000);window.addEventListener('resize',fit);document.addEventListener('fullscreenchange',fit);document.addEventListener('webkitfullscreenchange',fit);window.addEventListener('online',function(){wakeTry(false);mediaTry(false);poll()});clock()}
 function fullscreen(){var e=document.documentElement,fn=e.requestFullscreen||e.webkitRequestFullscreen||e.mozRequestFullScreen||e.msRequestFullscreen;var exit=document.exitFullscreen||document.webkitExitFullscreen||document.mozCancelFullScreen||document.msExitFullscreen;if(document.fullscreenElement||document.webkitFullscreenElement){if(exit)exit.call(document);return}if(fn){try{var v=fn.call(e);if(v&&v.catch)v.catch(function(){q('full').textContent='Tela cheia indisponível na TV'})}catch(e){q('full').textContent='Tela cheia indisponível na TV'}}else q('full').textContent='Use o modo tela cheia do navegador'}
 q('full').onclick=fullscreen;q('restore').onclick=function(){restored=!restored;document.body.classList.toggle('restored',restored);this.textContent=restored?'Maximizar':'Restaurar';fit()};q('disconnect').onclick=function(){if(!window.confirm('Desvincular este painel?'))return;call('disconnect',token,null,function(){authLost('TV desvinculada.')},function(s,c){if(c===401)authLost(s);else window.alert(s)})};
 q('pairForm').onsubmit=function(e){e.preventDefault();msg('Validando código…');call('pair_redeem','',{code:q('pairCode').value},function(r){token=r.token;save(KEY,token);q('pairCode').value='';msg('');load();start()},function(s){msg(s)})};
