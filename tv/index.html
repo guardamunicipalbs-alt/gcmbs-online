@@ -76,7 +76,7 @@ body.restored .controls{opacity:1}
 
 .person .driverInline{display:inline-block;margin-left:9px;padding:3px 8px;border:1px solid #e6bd50;border-radius:6px;background:#173968;color:#ffe45e;font-size:19px;font-weight:bold;vertical-align:middle;white-space:normal;line-height:1.15}.person .driverDetail{font-size:15px;color:#a3ecc0;margin-left:5px}.postHead .driverNotice{display:block;font-size:15px;line-height:1.2;color:#172940;margin-top:4px;clear:both}
 
-/* R6 opt-in: local animated media background; normal display is unchanged. */
+/* Local animated media background; normal display is unchanged. */
 #tvAmbient{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:fill;pointer-events:none;z-index:0}
 body.tvMedia #stage{z-index:1;background:radial-gradient(ellipse at top,rgba(14,67,128,.85),rgba(8,29,67,.84) 30%,rgba(2,11,32,.8) 75%)}
 body.tvMedia .controls{z-index:5}
@@ -127,8 +127,8 @@ function wakeStart(){
  document.addEventListener('keydown',function(e){if(e.isTrusted!==false)wakeTry(false)});
  document.addEventListener('click',function(e){if(e.isTrusted!==false)wakeTry(false)});
 }
-// R6 experimental media mode: opt-in only, no third-party media, no fake remote input.
-var tvMediaEnabled=/(?:\?|&)modo=video(?:&|$)/.test(location.search),tvMedia=null,tvMediaPending=false,tvMediaRetry=0,tvMediaTick=0,tvMediaStatus='VÍDEO INICIANDO';
+// R8: media mode enabled by default; modo=normal opts out. No third-party media or fake remote input.
+var tvMediaEnabled=!/(?:\?|&)modo=normal(?:&|$)/.test(location.search),tvMedia=null,tvMediaPending=false,tvMediaRetry=0,tvMediaTick=0,tvMediaStatus='VÍDEO INICIANDO';
 function mediaStatus(label,detail){tvMediaStatus=label;var e=q('tvMode');e.textContent='SIGE-GCM 10.0 · TV R8 · '+label;e.title=detail||''}
 function mediaStop(){if(tvMedia){tvMedia.pause();tvMedia.classList.add('hidden')}document.body.classList.remove('tvMedia');tvMediaRetry=0;tvMediaTick=0}
 function mediaTry(force){
