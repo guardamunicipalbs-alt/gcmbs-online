@@ -80,11 +80,13 @@ body.restored .controls{opacity:1}
 #tvAmbient{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:fill;pointer-events:none;z-index:0}
 body.tvMedia #stage{z-index:1;background:radial-gradient(ellipse at top,rgba(14,67,128,.85),rgba(8,29,67,.84) 30%,rgba(2,11,32,.8) 75%)}
 body.tvMedia .controls{z-index:5}
+#tvLive{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#020a1b;z-index:0;pointer-events:none}body:not(.tvLiveActive) #stage{z-index:1}body.tvLiveActive #tvLive{z-index:30}#tvLive:fullscreen{width:100%;height:100%;object-fit:contain}#tvLive:-webkit-full-screen{width:100%;height:100%;object-fit:contain}
 </style></head><body>
+<video id="tvLive" class="hidden" muted playsinline preload="none" aria-label="Transmissão local do painel operacional" tabindex="-1"></video>
 <video id="tvAmbient" class="hidden" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
 <div id="controls" class="controls hidden"><button id="full" type="button" title="Maximizar ou restaurar">⛶ Tela cheia</button><button id="restore" type="button">Restaurar</button><button id="disconnect" type="button">Desvincular</button></div>
 <section id="setup" class="setup"><img src="../icon.png" alt="Escudo oficial"><h1>GCMBS · Painel Operacional TV</h1><div id="tvSetup"><p>Vincule esta televisão com um código gerado pelo Comando. Nenhuma senha administrativa será armazenada na TV.</p><form id="pairForm"><input id="pairCode" aria-label="Código de vinculação" maxlength="19" autocomplete="off" autocapitalize="characters" placeholder="CÓDIGO DA TV" required><button type="submit">Vincular televisão</button></form><p><a href="?admin=1">Gerar código (Comando)</a></p></div><div id="adminSetup" class="hidden"><p>Abra esta página no mesmo navegador em que o Comando está autenticado no GCMBS Online.</p><button id="generate" type="button">Gerar código de vinculação</button><div id="code" class="code"></div><p>O código é válido por 5 minutos e só pode ser usado uma vez. A autorização da TV não expira: permanece válida enquanto o responsável mantiver a permissão e não houver revogação.</p><button id="revoke" type="button">Revogar minhas TVs</button><p><a href="../">Entrar no GCMBS Online</a> · <a href="./">Voltar ao painel</a></p></div><p id="message" class="error" role="status"></p></section>
-<div id="stage" class="hidden"><header class="header"><div class="crestCell"><img class="crest" src="../icon.png" alt="Escudo oficial da Guarda Civil Municipal"></div><div class="brand"><h1>GUARDA CIVIL MUNICIPAL</h1><p>BREJO SANTO – CEARÁ</p></div><div class="clock"><strong id="clock">--:--</strong><span id="date">—</span></div></header><div class="title">ESCALA OPERACIONAL DO DIA</div><main class="main" id="main"><section class="turn"><h2>SERVIÇO A <small>07h às 19h</small></h2><div id="turnA"></div></section><section class="turn"><h2>SERVIÇO B <small>19h às 07h</small></h2><div id="turnB"></div></section><aside class="aside hidden" id="aside"><section class="panel abs hidden" id="absencePanel"><h2>FALTAS DO DIA</h2><div id="absences"></div></section><section class="panel hidden" id="birthdayPanel"><h2>ANIVERSARIANTES</h2><div id="birthdays"></div></section></aside></main><section class="event hidden" id="eventPanel"><div class="eventTitle">EVENTO DO DIA</div><div id="events" class="eventList"></div></section><footer class="footer"><span id="status" class="status">● CONECTANDO</span><span id="update">Atualização: Online + 1 minuto</span><strong id="tvMode">SIGE-GCM 10.0 · TV R8</strong></footer></div>
+<div id="stage" class="hidden"><header class="header"><div class="crestCell"><img class="crest" src="../icon.png" alt="Escudo oficial da Guarda Civil Municipal"></div><div class="brand"><h1>GUARDA CIVIL MUNICIPAL</h1><p>BREJO SANTO – CEARÁ</p></div><div class="clock"><strong id="clock">--:--</strong><span id="date">—</span></div></header><div class="title">ESCALA OPERACIONAL DO DIA</div><main class="main" id="main"><section class="turn"><h2>SERVIÇO A <small>07h às 19h</small></h2><div id="turnA"></div></section><section class="turn"><h2>SERVIÇO B <small>19h às 07h</small></h2><div id="turnB"></div></section><aside class="aside hidden" id="aside"><section class="panel abs hidden" id="absencePanel"><h2>FALTAS DO DIA</h2><div id="absences"></div></section><section class="panel hidden" id="birthdayPanel"><h2>ANIVERSARIANTES</h2><div id="birthdays"></div></section></aside></main><section class="event hidden" id="eventPanel"><div class="eventTitle">EVENTO DO DIA</div><div id="events" class="eventList"></div></section><footer class="footer"><span id="status" class="status">● CONECTANDO</span><span id="update">Atualização: Online + 1 minuto</span><strong id="tvMode">SIGE-GCM 10.0 · TV R9</strong></footer></div>
 <script>
 (function(){
 'use strict';
@@ -95,7 +97,7 @@ var q=function(id){return document.getElementById(id)}, token='', snapshot=null,
 var wakeLock=null,wakePending=false,wakeEpoch=0,wakeRetryAt=0;
 function wakeVisible(){return !document.hidden&&!document.webkitHidden&&document.visibilityState!=='hidden'}
 function wakeWanted(){return !!(token&&snapshot&&wakeVisible())}
-function wakeStatus(label,detail){if(tvMediaEnabled)return;var e=q('tvMode');e.textContent='SIGE-GCM 10.0 · TV R8'+(label?' · '+label:'');e.title=detail||''}
+function wakeStatus(label,detail){if(tvMediaEnabled||r9Enabled)return;var e=q('tvMode');e.textContent='SIGE-GCM 10.0 · TV R9'+(label?' · '+label:'');e.title=detail||''}
 function wakeRelease(lock){if(!lock||lock.released)return;try{var p=lock.release();if(p&&p.catch)p.catch(function(){})}catch(e){}}
 function wakeStop(){wakeEpoch++;var lock=wakeLock;wakeLock=null;wakeRetryAt=0;wakeRelease(lock);wakeStatus('','Tela ativa suspensa')}
 function wakeTry(force){
@@ -127,9 +129,9 @@ function wakeStart(){
  document.addEventListener('keydown',function(e){if(e.isTrusted!==false)wakeTry(false)});
  document.addEventListener('click',function(e){if(e.isTrusted!==false)wakeTry(false)});
 }
-// R8: media mode enabled by default; modo=normal opts out. No third-party media or fake remote input.
-var tvMediaEnabled=!/(?:\?|&)modo=normal(?:&|$)/.test(location.search),tvMedia=null,tvMediaPending=false,tvMediaRetry=0,tvMediaTick=0,tvMediaStatus='VÍDEO INICIANDO';
-function mediaStatus(label,detail){tvMediaStatus=label;var e=q('tvMode');e.textContent='SIGE-GCM 10.0 · TV R8 · '+label;e.title=detail||''}
+// R8 legacy background video: explicit modo=video only.
+var tvMediaEnabled=/(?:\?|&)modo=video(?:&|$)/.test(location.search),tvMedia=null,tvMediaPending=false,tvMediaRetry=0,tvMediaTick=0,tvMediaStatus='VÍDEO INICIANDO';
+function mediaStatus(label,detail){tvMediaStatus=label;var e=q('tvMode');e.textContent='SIGE-GCM 10.0 · TV R9 · '+label;e.title=detail||''}
 function mediaStop(){if(tvMedia){tvMedia.pause();tvMedia.classList.add('hidden')}document.body.classList.remove('tvMedia');tvMediaRetry=0;tvMediaTick=0}
 function mediaTry(force){
  if(!tvMediaEnabled||!wakeWanted()||tvMediaPending)return;
@@ -159,6 +161,101 @@ function mediaStart(){
  document.addEventListener('click',function(e){if(e.isTrusted!==false)mediaTry(true)});
  document.addEventListener('keydown',function(e){if(e.isTrusted!==false)mediaTry(true)});
 }
+
+// R9 experimental local live panel. No network media, synthetic input, or system setting changes.
+var r9Enabled=!/(?:\?|&)modo=(?:normal|video)(?:&|$)/.test(location.search);
+var r9Canvas=null,r9Ctx=null,r9Stream=null,r9Ready=false,r9Active=false,r9Blocked=false,r9Last=0,r9Started=0,r9MediaTime=-1,r9Generation=0,r9PaintAt=0;
+function r9Status(s,detail){if(!r9Enabled)return;var e=q('tvMode');e.textContent='SIGE-GCM 10.0 · TV R9 · '+s;e.title=detail||''}
+function r9Native(){var v=q('tvLive');return document.fullscreenElement===v||document.webkitFullscreenElement===v||v.webkitDisplayingFullscreen===true}
+function r9Exit(){var v=q('tvLive');try{if(r9Native()){var f=document.exitFullscreen||document.webkitExitFullscreen||document.webkitCancelFullScreen;if(document.fullscreenElement||document.webkitFullscreenElement){if(f){var p=f.call(document);if(p&&p.catch)p.catch(function(){})}}else if(v.webkitExitFullscreen)v.webkitExitFullscreen()}}catch(e){}r9Active=false;document.body.classList.remove('tvLiveActive')}
+function r9Stop(){r9Generation++;r9Exit();var v=q('tvLive');try{v.pause();v.srcObject=null}catch(e){}if(r9Stream){try{r9Stream.getTracks().forEach(function(t){t.stop()})}catch(e){}}r9Stream=null;r9Ready=false;r9Last=0;r9Started=0;r9MediaTime=-1;r9PaintAt=0;v.classList.add('hidden')}
+function r9Fail(reason){r9Blocked=true;r9Stop();r9Status('MODO NORMAL',reason);q('full').textContent='⛶ Tela cheia'}
+function r9Color(c){return c&&c!=='transparent'&&c!=='rgba(0, 0, 0, 0)'&&c!=='rgba(0,0,0,0)'}
+function r9Paint(){
+ var st=q('stage'),root=st.getBoundingClientRect(),ctx=r9Ctx;
+ if(!ctx||root.width<=0||root.height<=0)return false;
+ // Render the currently laid-out DOM, not a second independently calculated roster.
+ var w=Math.min(1920,Math.max(640,Math.round(root.width*2))),h=Math.max(1,Math.round(w*root.height/root.width));
+ if(h>1080){w=Math.max(1,Math.round(w*1080/h));h=1080}
+ if(r9Canvas.width!==w||r9Canvas.height!==h){r9Canvas.width=w;r9Canvas.height=h}
+ var scale=w/root.width,cssScale=root.width/st.offsetWidth;
+ if(!cssScale||!isFinite(cssScale))return false;
+ ctx.setTransform(scale,0,0,scale,-root.left*scale,-root.top*scale);
+ ctx.fillStyle='#061535';ctx.fillRect(root.left,root.top,root.width,root.height);
+ function paintText(n,s){
+  if(!n.nodeValue||!n.nodeValue.trim())return;
+  var str=n.nodeValue,range=document.createRange(),m,re=/\S+/g;
+  var fs=parseFloat(s.fontSize)*cssScale;
+  if(!(fs>0))return;
+  ctx.fillStyle=s.color||'#fff';ctx.font=(s.fontStyle||'normal')+' '+(s.fontWeight||'normal')+' '+fs+'px '+(s.fontFamily||'Arial');ctx.textBaseline='middle';ctx.textAlign='left';
+  function piece(a,b){range.setStart(n,a);range.setEnd(n,b);var rs=range.getClientRects();
+   if(rs.length>1&&b-a>1){var mid=a+Math.floor((b-a)/2);piece(a,mid);piece(mid,b);return}
+   if(rs.length){var t=rs[0];if(t.width>0&&t.height>0)ctx.fillText(str.slice(a,b),t.left,t.top+t.height/2,t.width)}
+  }
+  while((m=re.exec(str)))piece(m.index,m.index+m[0].length);
+  if(range.detach)range.detach();
+ }
+ function walk(e){
+  var s=window.getComputedStyle(e),b=e.getBoundingClientRect();
+  if(s.display==='none'||s.visibility==='hidden'||!b.width||!b.height)return;
+  var bg=s.backgroundColor,colors=(s.backgroundImage||'').match(/rgba?\([^)]*\)/g);
+  if(colors&&colors.length>1){var g=ctx.createLinearGradient(b.left,b.top,b.left,b.bottom);for(var j=0;j<colors.length;j++)g.addColorStop(j/(colors.length-1),colors[j]);ctx.fillStyle=g;ctx.fillRect(b.left,b.top,b.width,b.height)}
+  else if(r9Color(bg)){ctx.fillStyle=bg;ctx.fillRect(b.left,b.top,b.width,b.height)}
+  var bw=parseFloat(s.borderTopWidth)*cssScale;
+  if(bw>0&&s.borderTopStyle!=='none'&&r9Color(s.borderTopColor)){ctx.fillStyle=s.borderTopColor;ctx.fillRect(b.left,b.top,b.width,bw)}
+  bw=parseFloat(s.borderBottomWidth)*cssScale;if(bw>0&&s.borderBottomStyle!=='none'&&r9Color(s.borderBottomColor)){ctx.fillStyle=s.borderBottomColor;ctx.fillRect(b.left,b.bottom-bw,b.width,bw)}
+  bw=parseFloat(s.borderLeftWidth)*cssScale;if(bw>0&&s.borderLeftStyle!=='none'&&r9Color(s.borderLeftColor)){ctx.fillStyle=s.borderLeftColor;ctx.fillRect(b.left,b.top,bw,b.height)}
+  bw=parseFloat(s.borderRightWidth)*cssScale;if(bw>0&&s.borderRightStyle!=='none'&&r9Color(s.borderRightColor)){ctx.fillStyle=s.borderRightColor;ctx.fillRect(b.right-bw,b.top,bw,b.height)}
+  if(e.tagName==='IMG'){if(e.complete&&e.naturalWidth){var z=Math.min(b.width/e.naturalWidth,b.height/e.naturalHeight),iw=e.naturalWidth*z,ih=e.naturalHeight*z;ctx.drawImage(e,b.left+(b.width-iw)/2,b.top+(b.height-ih)/2,iw,ih)}return}
+  for(var n=e.firstChild;n;n=n.nextSibling){if(n.nodeType===1)walk(n);else if(n.nodeType===3)paintText(n,s)}
+ }
+ walk(st);r9PaintAt=Date.now();return true;
+}
+function r9Frame(){var v=q('tvLive');if(!r9Stream||v.paused||v.readyState<2||v.currentTime===r9MediaTime)return;r9MediaTime=v.currentTime;r9Last=Date.now();if(!r9Ready){r9Ready=true;q('full').textContent='⛶ Vídeo tela cheia';r9Status('VÍDEO PRONTO','Pressione Vídeo tela cheia para abrir o player nativo.')} }
+function r9Init(){
+ if(!r9Enabled||r9Blocked||r9Stream||!wakeWanted())return;
+ var v=q('tvLive');r9Canvas=document.createElement('canvas');r9Ctx=r9Canvas.getContext('2d');
+ if(!r9Ctx||typeof r9Canvas.captureStream!=='function'||!('srcObject' in v)){r9Fail('Canvas MediaStream não suportado pelo navegador.');return}
+ try{if(!r9Paint())return;r9Stream=r9Canvas.captureStream(2);r9Started=Date.now();var generation=++r9Generation;
+ v.classList.remove('hidden');v.muted=true;v.defaultMuted=true;v.srcObject=r9Stream;
+ r9Status('VÍDEO INICIANDO','Preparando transmissão local da escala.');
+ var p=v.play();if(p&&p.catch)p.catch(function(){if(generation===r9Generation){r9Status('TOQUE EM TELA CHEIA','O navegador exige interação para reproduzir.');q('full').textContent='⛶ Iniciar vídeo'}})
+ }catch(e){r9Fail('Falha ao preparar transmissão: '+(e.name||'indisponível'))}
+}
+function r9Tick(){
+ if(!r9Enabled||!wakeWanted()||r9Blocked)return;
+ if(!r9Stream){r9Init();return}
+ try{if(!r9Paint())throw Error('Quadro indisponível');r9Frame();
+ if(r9Ready&&Date.now()-r9Last>15000){r9Fail('Fluxo de vídeo interrompido. Painel normal restaurado.');return}
+ if(!r9Ready&&Date.now()-r9Started>30000&&!q('tvLive').paused)r9Fail('Nenhum quadro de vídeo confirmado.');
+ }catch(e){r9Fail('Falha na renderização: '+(e.name||'indisponível'))}
+}
+function r9Fullscreen(){
+ if(!r9Enabled||r9Blocked||!wakeWanted())return false;
+ if(r9Native()||r9Active){r9Exit();r9Status('VÍDEO PRONTO','Painel normal exibido; vídeo disponível.');return true}
+ if(!r9Stream)r9Init();
+ if(!r9Stream||r9Blocked)return false;
+ var v=q('tvLive'),f=v.requestFullscreen||v.webkitRequestFullscreen||v.webkitRequestFullScreen||v.webkitEnterFullscreen;
+ if(!f){r9Fail('Player não oferece tela cheia nativa.');return false}
+ try{
+  if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){r9Fail('Reprodução de vídeo recusada.')})}
+  if(!r9Ready){r9Status('VÍDEO INICIANDO','Aguarde a confirmação dos quadros e pressione novamente.');return true}
+  var result=f.call(v);r9Active=true;document.body.classList.add('tvLiveActive');r9Status('VÍDEO EM TELA CHEIA','Fluxo local ativo; a política do sistema da TV ainda pode prevalecer.');
+  if(result&&result.catch)result.catch(function(){r9Exit();r9Status('VÍDEO PRONTO','Tela cheia nativa recusada; painel normal preservado.')});
+  setTimeout(function(){if(r9Active&&!r9Native()){r9Exit();r9Status('VÍDEO PRONTO','Tela cheia nativa não confirmada.')}},2500);return true
+ }catch(e){r9Exit();r9Status('VÍDEO PRONTO','Tela cheia nativa indisponível.');return true}
+}
+function r9Start(){
+ if(!r9Enabled)return;
+ var v=q('tvLive');v.addEventListener('timeupdate',r9Frame);v.addEventListener('playing',r9Frame);
+ v.addEventListener('error',function(){if(r9Stream)r9Fail('Erro no player de vídeo.')});
+ function fs(){if(r9Active&&!r9Native()){r9Exit();r9Status('VÍDEO PRONTO','Tela cheia encerrada.')}else if(r9Native()){r9Active=true;document.body.classList.add('tvLiveActive')}}
+ document.addEventListener('fullscreenchange',fs);document.addEventListener('webkitfullscreenchange',fs);v.addEventListener('webkitendfullscreen',fs);
+ function vis(){if(!wakeVisible()){if(!r9Native())r9Stop()}else if(wakeWanted())r9Init()}
+ document.addEventListener('visibilitychange',vis);document.addEventListener('webkitvisibilitychange',vis);window.addEventListener('pagehide',r9Stop);window.addEventListener('pageshow',vis);
+ setInterval(r9Tick,1000);
+}
+
 function storage(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
 function save(k,v){try{if(v)localStorage.setItem(k,v);else localStorage.removeItem(k)}catch(e){}}
 function msg(s){q('message').textContent=s||''}
@@ -200,10 +297,10 @@ function draw(s){snapshot=s;lastState=s.state;loadedAt=Date.now();if(s.state&&s.
 drawTurn('A',s.turns.A,s.unassigned);drawTurn('B',s.turns.B,s.unassigned);
 var abs=q('absences');abs.textContent='';var by={};(s.absences||[]).forEach(function(a){if(!by[a.nome])by[a.nome]=[];by[a.nome].push(a)});Object.keys(by).sort().forEach(function(n){var list=by[n],r=el('div','absRow'+(list.every(function(a){return a.classe==='JUSTIFICADA'})?' just':''),n);r.appendChild(el('span','',list.map(function(a){return (a.tipo==='EXTRA'?'EXTRA ':'SERVIÇO ')+a.turno+' · '+a.classe}).join(' | ')));abs.appendChild(r)});q('absencePanel').classList.toggle('hidden',!abs.children.length);
 var bd=q('birthdays');bd.textContent='';(s.birthdays||[]).forEach(function(n){bd.appendChild(el('div','birthday',n))});q('birthdayPanel').classList.toggle('hidden',!bd.children.length);var count=(abs.children.length?1:0)+(bd.children.length?1:0);q('aside').classList.toggle('hidden',!count);q('main').className='main '+(!count?'noAside':count===1?'onePanel':'twoPanels');
-var ev=q('events');ev.textContent='';(s.events||[]).forEach(function(e){var r=el('div','eventRow');r.appendChild(el('span','name',clean(e.nome)+(e.descricao?' | '+e.descricao:'')));r.appendChild(el('time','',fmtTime(e.inicio)+' às '+fmtTime(e.fim)));ev.appendChild(r)});q('eventPanel').classList.toggle('hidden',!ev.children.length);clock();showState(s.state);fit();setTimeout(fit,100);wakeTry(false);mediaTry(false)}
+var ev=q('events');ev.textContent='';(s.events||[]).forEach(function(e){var r=el('div','eventRow');r.appendChild(el('span','name',clean(e.nome)+(e.descricao?' | '+e.descricao:'')));r.appendChild(el('time','',fmtTime(e.inicio)+' às '+fmtTime(e.fim)));ev.appendChild(r)});q('eventPanel').classList.toggle('hidden',!ev.children.length);clock();showState(s.state);fit();setTimeout(fit,100);wakeTry(false);mediaTry(false);r9Init()}
 function showState(s){if(!s)return;var st=q('status'),up=q('update'),now=Date.now()+timeOffset,age=s.publication_at?now-Date.parse(s.publication_at):Infinity;var good=s.completion_confirmed===true&&age<40*60000;st.className='status'+(good?'':' warn');st.textContent=good?'● GCMBS ONLINE':age>40*60000?'● ONLINE · SEM PUBLICAÇÃO RECENTE':'● ONLINE · CICLO NÃO CERTIFICADO';if(snapshot&&snapshot.permutas&&snapshot.permutas.pending){st.className='status warn';st.textContent+=' · PERMUTAS A CONFERIR: '+snapshot.permutas.pending}
 var next=s.cycle_at?Date.parse(s.cycle_at)+31*60000:0;up.textContent='Exibição: '+(loadedAt?timeText(loadedAt+timeOffset):'—')+' | Publicação: '+timeText(s.publication_at)+' | '+(next>now?'Próx. prevista '+timeText(next):'Aguardando novo ciclo')}
-function authLost(m){mediaStop();wakeStop();token='';save(KEY,'');snapshot=null;lastState=null;clearTimeout(refreshTimer);q('stage').classList.add('hidden');q('controls').classList.add('hidden');q('setup').classList.remove('hidden');msg(m)}
+function authLost(m){r9Stop();r9Blocked=false;mediaStop();wakeStop();token='';save(KEY,'');snapshot=null;lastState=null;clearTimeout(refreshTimer);q('stage').classList.add('hidden');q('controls').classList.add('hidden');q('setup').classList.remove('hidden');msg(m)}
 function fail(s,c){if(c===401||c===403){authLost(s);return}if(snapshot){q('status').className='status warn';q('status').textContent='● CONEXÃO INDISPONÍVEL · ÚLTIMA ESCALA';q('update').textContent='Última exibição: '+timeText(loadedAt+timeOffset)}else msg(s+' Nova tentativa automática.')}
 function load(){if(!token||busy)return;busy=true;call('snapshot',token,null,function(r){busy=false;draw(r)},function(s,c){busy=false;fail(s,c)})}
 function poll(){if(!token||busy)return;if(!snapshot){load();return}busy=true;call('status',token,null,function(r){busy=false;var s=r.state;if(!s)return;timeOffset=Date.parse(s.server_at)-Date.now();showState(s);var now=Date.now()+timeOffset, pub=Date.parse(s.publication_at),oldPub=Date.parse(lastState&&lastState.publication_at),cycle=Date.parse(s.cycle_at),oldCycle=Date.parse(lastState&&lastState.cycle_at);
@@ -212,9 +309,9 @@ var changed=Number.isFinite(pub)&&(!Number.isFinite(oldPub)||pub>oldPub);
 var cycleChanged=Number.isFinite(cycle)&&(!Number.isFinite(oldCycle)||cycle>oldCycle);
 if(changed){clearTimeout(refreshTimer);refreshTimer=setTimeout(function(){load()},Math.max(0,pub+60000-now));}else if(Date.now()-loadedAt>=30*60000){load();}
 },function(s,c){busy=false;fail(s,c)})}
-function start(){if(booted)return;booted=true;wakeStart();mediaStart();setInterval(poll,60000);setInterval(clock,1000);window.addEventListener('resize',fit);document.addEventListener('fullscreenchange',fit);document.addEventListener('webkitfullscreenchange',fit);window.addEventListener('online',function(){wakeTry(false);mediaTry(false);poll()});clock()}
-function fullscreen(){var e=document.documentElement,fn=e.requestFullscreen||e.webkitRequestFullscreen||e.mozRequestFullScreen||e.msRequestFullscreen;var exit=document.exitFullscreen||document.webkitExitFullscreen||document.mozCancelFullScreen||document.msExitFullscreen;if(document.fullscreenElement||document.webkitFullscreenElement){if(exit)exit.call(document);return}if(fn){try{var v=fn.call(e);if(v&&v.catch)v.catch(function(){q('full').textContent='Tela cheia indisponível na TV'})}catch(e){q('full').textContent='Tela cheia indisponível na TV'}}else q('full').textContent='Use o modo tela cheia do navegador'}
-q('full').onclick=fullscreen;q('restore').onclick=function(){restored=!restored;document.body.classList.toggle('restored',restored);this.textContent=restored?'Maximizar':'Restaurar';fit()};q('disconnect').onclick=function(){if(!window.confirm('Desvincular este painel?'))return;call('disconnect',token,null,function(){authLost('TV desvinculada.')},function(s,c){if(c===401)authLost(s);else window.alert(s)})};
+function start(){if(booted)return;booted=true;wakeStart();mediaStart();r9Start();setInterval(poll,60000);setInterval(clock,1000);window.addEventListener('resize',fit);document.addEventListener('fullscreenchange',fit);document.addEventListener('webkitfullscreenchange',fit);window.addEventListener('online',function(){wakeTry(false);mediaTry(false);poll()});clock()}
+function fullscreen(){if(r9Fullscreen())return;var e=document.documentElement,fn=e.requestFullscreen||e.webkitRequestFullscreen||e.mozRequestFullScreen||e.msRequestFullscreen;var exit=document.exitFullscreen||document.webkitExitFullscreen||document.mozCancelFullScreen||document.msExitFullscreen;if(document.fullscreenElement||document.webkitFullscreenElement){if(exit)exit.call(document);return}if(fn){try{var v=fn.call(e);if(v&&v.catch)v.catch(function(){q('full').textContent='Tela cheia indisponível na TV'})}catch(e){q('full').textContent='Tela cheia indisponível na TV'}}else q('full').textContent='Use o modo tela cheia do navegador'}
+q('full').onclick=fullscreen;q('restore').onclick=function(){r9Exit();restored=!restored;document.body.classList.toggle('restored',restored);this.textContent=restored?'Maximizar':'Restaurar';fit()};q('disconnect').onclick=function(){if(!window.confirm('Desvincular este painel?'))return;call('disconnect',token,null,function(){authLost('TV desvinculada.')},function(s,c){if(c===401)authLost(s);else window.alert(s)})};
 q('pairForm').onsubmit=function(e){e.preventDefault();msg('Validando código…');call('pair_redeem','',{code:q('pairCode').value},function(r){token=r.token;save(KEY,token);q('pairCode').value='';msg('');load();start()},function(s){msg(s)})};
 var admin=/(?:\?|&)admin=1(?:&|$)/.test(location.search);
 if(admin){q('tvSetup').classList.add('hidden');q('adminSetup').classList.remove('hidden');q('generate').onclick=function(){var t=storage(ADMIN);if(!t){msg('Entre no GCMBS Online com o perfil do Comando e volte a esta página.');return}msg('');q('code').textContent='';call('pair_create',t,null,function(r){q('code').textContent=r.code.match(/.{1,4}/g).join('-')},function(s){msg(s)})};q('revoke').onclick=function(){if(!confirm('Revogar todos os painéis vinculados por sua conta?'))return;call('revoke_all',storage(ADMIN),null,function(){q('code').textContent='';msg('Autorizações revogadas.')},function(s){msg(s)})};return}
