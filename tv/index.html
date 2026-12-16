@@ -81,19 +81,21 @@ body.restored .controls{opacity:1}
 body.tvMedia #stage{z-index:1;background:radial-gradient(ellipse at top,rgba(14,67,128,.85),rgba(8,29,67,.84) 30%,rgba(2,11,32,.8) 75%)}
 body.tvMedia .controls{z-index:5}
 #tvLive{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#020a1b;z-index:0;pointer-events:none}body:not(.tvLiveActive) #stage{z-index:1}body.tvLiveActive #tvLive{z-index:30}#tvLive:fullscreen{width:100%;height:100%;object-fit:contain}#tvLive:-webkit-full-screen{width:100%;height:100%;object-fit:contain}
-/* TV R11: complementary notices use the available space under Service B. */
+/* TV R11.1: complementary notices use the available space under Service B. */
 .main .turn{width:50%}.main .aside{display:block;width:auto;padding:0;margin-top:14px}
 .main .aside .panel{margin:0 0 10px}.main .aside .panel:last-child{margin-bottom:0}
-.officeRow{padding:10px 12px;border-bottom:1px solid #426281;line-height:1.25;word-wrap:break-word}
-.officeRow:last-child{border-bottom:0}.officeRow strong{display:block;font-size:24px;color:#ffd95a}
-.officeRow .officeTime{display:block;color:#fff;font-weight:bold;font-size:20px;margin-top:3px}
-.officeRow .officeText{display:block;font-size:21px;margin-top:4px;color:#e6edf9}
+.officeRow{padding:10px 12px;border-bottom:1px solid #426281;line-height:1.3;word-wrap:break-word;font-family:Arial,Helvetica,sans-serif;font-size:22px;color:#fff}
+.officeRow:last-child{border-bottom:0}
+.officeRow .officeField{display:block;font-size:22px;line-height:1.3;margin:0 0 5px}
+.officeRow .officeField:last-child{margin-bottom:0}
+.officeRow .officeField strong{display:inline;font-size:inherit;color:#ffd95a;font-weight:bold}
+.officeRow .officeField span{display:inline;font-size:inherit;color:#fff;font-weight:normal}
 </style></head><body>
 <video id="tvLive" class="hidden" muted playsinline preload="none" aria-label="Transmissão local do painel operacional" tabindex="-1"></video>
 <video id="tvAmbient" class="hidden" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
 <div id="controls" class="controls hidden"><button id="full" type="button" title="Maximizar ou restaurar">⛶ Tela cheia</button><button id="restore" type="button">Restaurar</button><button id="disconnect" type="button">Desvincular</button></div>
 <section id="setup" class="setup"><img src="../icon.png" alt="Escudo oficial"><h1>GCMBS · Painel Operacional TV</h1><div id="tvSetup"><p>Vincule esta televisão com um código gerado pelo Comando. Nenhuma senha administrativa será armazenada na TV.</p><form id="pairForm"><input id="pairCode" aria-label="Código de vinculação" maxlength="19" autocomplete="off" autocapitalize="characters" placeholder="CÓDIGO DA TV" required><button type="submit">Vincular televisão</button></form><p><a href="?admin=1">Gerar código (Comando)</a></p></div><div id="adminSetup" class="hidden"><p>Abra esta página no mesmo navegador em que o Comando está autenticado no GCMBS Online.</p><button id="generate" type="button">Gerar código de vinculação</button><div id="code" class="code"></div><p>O código é válido por 5 minutos e só pode ser usado uma vez. A autorização da TV não expira: permanece válida enquanto o responsável mantiver a permissão e não houver revogação.</p><button id="revoke" type="button">Revogar minhas TVs</button><p><a href="../">Entrar no GCMBS Online</a> · <a href="./">Voltar ao painel</a></p></div><p id="message" class="error" role="status"></p></section>
-<div id="stage" class="hidden"><header class="header"><div class="crestCell"><img class="crest" src="../icon.png" alt="Escudo oficial da Guarda Civil Municipal"></div><div class="brand"><h1>GUARDA CIVIL MUNICIPAL</h1><p>BREJO SANTO – CEARÁ</p></div><div class="clock"><strong id="clock">--:--</strong><span id="date">—</span></div></header><div class="title">ESCALA OPERACIONAL DO DIA</div><main class="main" id="main"><section class="turn"><h2>SERVIÇO A <small>07h às 19h</small></h2><div id="turnA"></div></section><section class="turn"><h2>SERVIÇO B <small>19h às 07h</small></h2><div id="turnB"></div><aside class="aside hidden" id="aside"><section class="panel hidden" id="officePanel"><h2>OFÍCIOS DO DIA</h2><div id="offices"></div></section><section class="panel abs hidden" id="absencePanel"><h2>FALTAS DO DIA</h2><div id="absences"></div></section><section class="panel hidden" id="birthdayPanel"><h2>ANIVERSARIANTES</h2><div id="birthdays"></div></section></aside></section></main><section class="event hidden" id="eventPanel"><div class="eventTitle">EVENTO DO DIA</div><div id="events" class="eventList"></div></section><footer class="footer"><span id="status" class="status">● CONECTANDO</span><span id="update">Atualização: Online + 1 minuto</span><strong id="tvMode">SIGE-GCM 10.0 · TV R11</strong></footer></div>
+<div id="stage" class="hidden"><header class="header"><div class="crestCell"><img class="crest" src="../icon.png" alt="Escudo oficial da Guarda Civil Municipal"></div><div class="brand"><h1>GUARDA CIVIL MUNICIPAL</h1><p>BREJO SANTO – CEARÁ</p></div><div class="clock"><strong id="clock">--:--</strong><span id="date">—</span></div></header><div class="title">ESCALA OPERACIONAL DO DIA</div><main class="main" id="main"><section class="turn"><h2>SERVIÇO A <small>07h às 19h</small></h2><div id="turnA"></div></section><section class="turn"><h2>SERVIÇO B <small>19h às 07h</small></h2><div id="turnB"></div><aside class="aside hidden" id="aside"><section class="panel hidden" id="officePanel"><h2>OFÍCIOS DO DIA</h2><div id="offices"></div></section><section class="panel abs hidden" id="absencePanel"><h2>FALTAS DO DIA</h2><div id="absences"></div></section><section class="panel hidden" id="birthdayPanel"><h2>ANIVERSARIANTES</h2><div id="birthdays"></div></section></aside></section></main><section class="event hidden" id="eventPanel"><div class="eventTitle">EVENTO DO DIA</div><div id="events" class="eventList"></div></section><footer class="footer"><span id="status" class="status">● CONECTANDO</span><span id="update">Atualização: Online + 1 minuto</span><strong id="tvMode">SIGE-GCM 10.0 · TV R11.1</strong></footer></div>
 <script>
 (function(){
 'use strict';
@@ -104,7 +106,7 @@ var q=function(id){return document.getElementById(id)}, token='', snapshot=null,
 var wakeLock=null,wakePending=false,wakeEpoch=0,wakeRetryAt=0;
 function wakeVisible(){return !document.hidden&&!document.webkitHidden&&document.visibilityState!=='hidden'}
 function wakeWanted(){return !!(token&&snapshot&&wakeVisible())}
-function wakeStatus(label,detail){if(tvMediaEnabled||r9Enabled)return;var e=q('tvMode');e.textContent='SIGE-GCM 10.0 · TV R11'+(label?' · '+label:'');e.title=detail||''}
+function wakeStatus(label,detail){if(tvMediaEnabled||r9Enabled)return;var e=q('tvMode');e.textContent='SIGE-GCM 10.0 · TV R11.1'+(label?' · '+label:'');e.title=detail||''}
 function wakeRelease(lock){if(!lock||lock.released)return;try{var p=lock.release();if(p&&p.catch)p.catch(function(){})}catch(e){}}
 function wakeStop(){wakeEpoch++;var lock=wakeLock;wakeLock=null;wakeRetryAt=0;wakeRelease(lock);wakeStatus('','Tela ativa suspensa')}
 function wakeTry(force){
@@ -138,7 +140,7 @@ function wakeStart(){
 }
 // R8 legacy background video: explicit modo=video only.
 var tvMediaEnabled=/(?:\?|&)modo=video(?:&|$)/.test(location.search),tvMedia=null,tvMediaPending=false,tvMediaRetry=0,tvMediaTick=0,tvMediaStatus='VÍDEO INICIANDO';
-function mediaStatus(label,detail){tvMediaStatus=label;var e=q('tvMode');e.textContent='SIGE-GCM 10.0 · TV R11 · '+label;e.title=detail||''}
+function mediaStatus(label,detail){tvMediaStatus=label;var e=q('tvMode');e.textContent='SIGE-GCM 10.0 · TV R11.1 · '+label;e.title=detail||''}
 function mediaStop(){if(tvMedia){tvMedia.pause();tvMedia.classList.add('hidden')}document.body.classList.remove('tvMedia');tvMediaRetry=0;tvMediaTick=0}
 function mediaTry(force){
  if(!tvMediaEnabled||!wakeWanted()||tvMediaPending)return;
@@ -172,7 +174,7 @@ function mediaStart(){
 // R9 experimental local live panel. No network media, synthetic input, or system setting changes.
 var r9Enabled=!/(?:\?|&)modo=(?:normal|video)(?:&|$)/.test(location.search);
 var r9Canvas=null,r9Ctx=null,r9Stream=null,r9Ready=false,r9Active=false,r9Blocked=false,r9Last=0,r9Started=0,r9MediaTime=-1,r9Generation=0,r9PaintAt=0;
-function r9Status(s,detail){if(!r9Enabled)return;var e=q('tvMode');e.textContent='SIGE-GCM 10.0 · TV R11 · '+s;e.title=detail||''}
+function r9Status(s,detail){if(!r9Enabled)return;var e=q('tvMode');e.textContent='SIGE-GCM 10.0 · TV R11.1 · '+s;e.title=detail||''}
 function r9Native(){var v=q('tvLive');return document.fullscreenElement===v||document.webkitFullscreenElement===v||v.webkitDisplayingFullscreen===true}
 function r9Exit(){var v=q('tvLive');try{if(r9Native()){var f=document.exitFullscreen||document.webkitExitFullscreen||document.webkitCancelFullScreen;if(document.fullscreenElement||document.webkitFullscreenElement){if(f){var p=f.call(document);if(p&&p.catch)p.catch(function(){})}}else if(v.webkitExitFullscreen)v.webkitExitFullscreen()}}catch(e){}r9Active=false;document.body.classList.remove('tvLiveActive')}
 function r9Stop(){r9Generation++;r9Exit();var v=q('tvLive');try{v.pause();v.srcObject=null}catch(e){}if(r9Stream){try{r9Stream.getTracks().forEach(function(t){t.stop()})}catch(e){}}r9Stream=null;r9Ready=false;r9Last=0;r9Started=0;r9MediaTime=-1;r9PaintAt=0;v.classList.add('hidden')}
@@ -304,7 +306,7 @@ function draw(s){snapshot=s;lastState=s.state;loadedAt=Date.now();if(s.state&&s.
 drawTurn('A',s.turns.A,s.unassigned);drawTurn('B',s.turns.B,s.unassigned);
 var abs=q('absences');abs.textContent='';var by={};(s.absences||[]).forEach(function(a){if(!by[a.nome])by[a.nome]=[];by[a.nome].push(a)});Object.keys(by).sort().forEach(function(n){var list=by[n],r=el('div','absRow'+(list.every(function(a){return a.classe==='JUSTIFICADA'})?' just':''),n);r.appendChild(el('span','',list.map(function(a){return (a.tipo==='EXTRA'?'EXTRA ':'SERVIÇO ')+a.turno+' · '+a.classe}).join(' | ')));abs.appendChild(r)});q('absencePanel').classList.toggle('hidden',!abs.children.length);
 var bd=q('birthdays');bd.textContent='';s.birthdays.forEach(function(n){bd.appendChild(el('div','birthday',n))});q('birthdayPanel').classList.toggle('hidden',!bd.children.length);
- var of=q('offices');of.textContent='';s.oficios.forEach(function(e){var r=el('div','officeRow');r.appendChild(el('strong','',clean(e.nome)));if(e.inicio||e.fim)r.appendChild(el('span','officeTime',[fmtTime(e.inicio),fmtTime(e.fim)].filter(Boolean).join(' às ')));if(e.descricao)r.appendChild(el('span','officeText',clean(e.descricao)));of.appendChild(r)});q('officePanel').classList.toggle('hidden',!of.children.length);
+ var of=q('offices');of.textContent='';s.oficios.forEach(function(e){var r=el('div','officeRow');function field(label,value){var line=el('div','officeField');line.appendChild(el('strong','',label+': '));line.appendChild(el('span','',clean(value).trim()||'Não informado'));r.appendChild(line)}field('LOCAL',e.local);field('HORÁRIO DE INÍCIO',e.horario_inicio?fmtTime(e.horario_inicio):'');field('DEMANDA A SER ATENDIDA',e.demanda);field('RESPONSÁVEL PELA SOLICITAÇÃO',e.responsavel);of.appendChild(r)});q('officePanel').classList.toggle('hidden',!of.children.length);
  q('aside').classList.toggle('hidden',!(abs.children.length||bd.children.length||of.children.length));q('main').className='main noAside';
  var ev=q('events');ev.textContent='';s.events.filter(function(e){return e.kind!=='OFICIO'}).forEach(function(e){var r=el('div','eventRow');r.appendChild(el('span','name',clean(e.nome)+(e.descricao?' | '+e.descricao:'')));if(e.inicio||e.fim)r.appendChild(el('time','',[fmtTime(e.inicio),fmtTime(e.fim)].filter(Boolean).join(' às ')));ev.appendChild(r)});q('eventPanel').classList.toggle('hidden',!ev.children.length);clock();showState(s.state);fit();setTimeout(fit,100);wakeTry(false);mediaTry(false);r9Init()}
 function showState(s){if(!s)return;var st=q('status'),up=q('update'),now=Date.now()+timeOffset,age=s.publication_at?now-Date.parse(s.publication_at):Infinity;var good=s.completion_confirmed===true&&age<40*60000;st.className='status'+(good?'':' warn');st.textContent=good?'● GCMBS ONLINE':age>40*60000?'● ONLINE · SEM PUBLICAÇÃO RECENTE':'● ONLINE · CICLO NÃO CERTIFICADO';if(snapshot&&snapshot.permutas&&snapshot.permutas.pending){st.className='status warn';st.textContent+=' · PERMUTAS A CONFERIR: '+snapshot.permutas.pending}
