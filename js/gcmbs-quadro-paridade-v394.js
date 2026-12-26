@@ -52,18 +52,73 @@
  }
  const extras=d=>remote('gcmbs-quadro-extras-v68',{data:d});
 
- async function permutas(d){
-   if(d<'2026-11-18')return [];
-   try{
-     const x=await remote('gcmbs-permutas-efetivas-read-r14',{data:d});
-     return x.ok===true&&Array.isArray(x.alocacoes)?x.alocacoes.filter(row=>normal(row.situacao)==='PERMUTA_APROVADA'):[];
-   }catch(e){
-     // O endpoint R14 e restrito ao Comando e a datas a partir de 18/11.
-     if(/403|permiss/i.test(String(e?.message||'')))return [];
-     console.warn('[GCMBS V394] consulta opcional de permutas:',e?.message||e);
-     return [];
-   }
+ let permCache=null;
+ async function snapshotPermutas(d){
+   const token=localStorage.getItem('gcmbs.mobile.token');
+   if(!token)return null;
+   if(permCache?.token===token&&permCache.date===d&&Date.now()-permCache.at<1800000)return permCache.promise;
+   const promise=remote('gcmbs-permutas-efetivas-read-r14',{action:'quadro_permutas',data:d},12000).then(x=>{
+     if(localStorage.getItem('gcmbs.mobile.token')!==token||x?.revision!=='R15_QUADRO_PERMUTAS'||x.data!==d||!x.turns||!Array.isArray(x.permutas?.registros))return null;
+     return x;
+   }).catch(e=>{if(permCache?.promise===promise)permCache=null;return null});
+   permCache={token,date:d,at:Date.now(),promise};return promise;
  }
+ function clearPermCache(){permCache=null;}
+ window.addEventListener('storage',e=>{if(e.key==='gcmbs.mobile.token'||e.key===null)clearPermCache()});
+ document.addEventListener('click',e=>{if(e.target?.closest?.('#sair'))clearPermCache()},true);
+ async function permutas(d){
+   const x=await snapshotPermutas(d);
+   if(x){
+     const arr=Array.isArray(x.legacy_alocacoes)?x.legacy_alocacoes.map(r=>({...r,tipo:'ORD',justificado:x.permutas.registros.some(p=>p.protocolo===r.protocolo_permutado&&p.justificado===true)})):[];
+     // TV resolver identifies extra allocations using separate keys, never as ordinary.
+     for(const r of x.permutas.registros.filter(z=>z.status==='APLICADA'))for(const a of r.alocacoes||[]){
+       if(arr.some(p=>p.protocolo_permutado===r.protocolo&&normal(p.turno)===a.turno&&normal(p.posto)===normal(a.posto)))continue;
+       arr.push({...r,turno:a.turno,posto:a.posto,referencia:a.referencia,situacao:'PERMUTA_APROVADA',protocolo_permutado:r.protocolo});
+     }
+     return arr;
+   }
+   if(d<'2026-11-18')return [];
+   try{const legacy=await remote('gcmbs-permutas-efetivas-read-r14',{data:d});return Array.isArray(legacy.alocacoes)?legacy.alocacoes.filter(r=>normal(r.situacao)==='PERMUTA_APROVADA').map(r=>({...r,tipo:'ORD'})):[]}catch{return []}
+ }
+ function green(parent){const el=line(parent,'strong','JUSTIFICADO');el.style.cssText='display:inline-block;color:#076b35;font-weight:900;margin-top:4px';return el;}
+ function compatible(p,row){const k=normal(row.tipo_servico||row.origem||row.complemento);return p.tipo==='EXTRA'?k.includes('EXTRA')&&!k.includes('ORDINARIO'):!k.includes('EXTRA')||k.includes('ORDINARIO');}
+ function markDrivers(list,snap,turn=''){
+   if(!snap)return;
+   const section=document.createElement('section');section.style.cssText='padding:10px;margin-top:10px;border-top:1px solid #dce7f2';let count=0;
+   for(const t of ['A','B'])if(!turn||turn===t)for(const g of snap.turns[t]||[]){
+     if(!g.driver||normal(g.driver)==='NAO INFORMADO'||!g.vehicle)continue;
+     if(!['CHECKLIST','CONTINUIDADE_A'].includes(g.driver_source))continue;
+     const p=(g.people||[]).find(v=>normal(v.nome)===normal(g.driver));
+     const details=[g.vehicle,'Turno '+t,g.posto,g.check_time?'Check-list '+g.check_time:'Check-list confirmado'];
+     if(p?.permuta||p?.substitui)details.push(p.permuta_status==='A_CONFERIR'?'PERMUTA A CONFERIR':'PERMUTA'+(p.substitui?' · substitui '+p.substitui:''));
+     if(p?.checklist_only)details.push('Condutor do check-list — não consta na escala original');
+     const it=panel(section,g.driver,details.join(' · '),'MOTORISTA');
+     if(p?.justificado_permuta===true)green(it);
+     count++;
+   }
+   if(count){const title=document.createElement('strong');title.textContent='Motoristas confirmados por check-list';section.prepend(title);list.append(section);}
+ }
+ function showSwapStatus(list,snap,turn=''){
+   if(!snap)return;
+   const rows=snap.permutas.registros.filter(p=>!turn||p.turnos.includes(turn));
+   const just=(snap.justificacoes||[]);
+   if(!rows.length&&!just.length)return;
+   const sec=document.createElement('section');sec.style.cssText='padding:10px;margin-top:12px;border-top:1px solid #dce7f2';
+   line(sec,'strong','Permutas e justificativas confirmadas no registro');
+   for(const p of rows){const names=[p.guarda_original,p.guarda_efetivo].filter(Boolean).join(' → ');let detail=[p.protocolo,p.tipo==='EXTRA'?'EXTRA':'ORDINÁRIA','Turno '+p.turnos.join('/'),p.status==='APLICADA'?'APROVADA · VÍNCULO CONFIRMADO':'APROVADA · VÍNCULO A CONFERIR'].join(' · ');const it=panel(sec,names||'Permuta com vínculo a conferir',detail);if(p.justificado===true)green(it);}
+   for(const j of just){const it=panel(sec,j.nome,'Justificativa de permuta registrada · '+j.tipo);green(it);}
+   list.append(sec);
+ }
+ // Existing Observações modal invokes this on demand; no extra timer or synchronization.
+ window.GCMBSQuadroPermutasR15={async append(id,date,token,list,valid){
+   const snap=await snapshotPermutas(date);
+   if(!valid()||localStorage.getItem('gcmbs.mobile.token')!==token)return;
+   list.querySelector('.gcmbs-r15-permuta-extra')?.remove();
+   const section=document.createElement('div');section.className='gcmbs-r15-permuta-extra';
+   if(snap){if(id==='permutas')showSwapStatus(section,snap);else if(id==='checklist')markDrivers(section,snap);}
+   else line(section,'small','Consulta complementar de permutas/motoristas não confirmada.');
+   if(section.childNodes.length)list.append(section);
+ }};
  function modal(title,date){
    const back=q('#quadroModal'),head=q('#quadroModalTitulo'),meta=q('#quadroModalMeta'),list=q('#quadroModalLista');
    if(!back||!head||!meta||!list)throw new Error('Janela de detalhes indisponível.');
@@ -160,7 +215,7 @@
        if(matches.length)for(const t of matches){
          const chosen=swaps.filter(p=>normal(p.guarda_original)===normal(name)&&
            (normal(p.turno)===t||normal(p.turno)==='COMPLETO')&&
-           (!p.posto||posts.some(x=>normal(x)===normal(p.posto))));
+           (!p.posto||posts.some(x=>normal(x)===normal(p.posto)))&&effective[t].some(x=>normal(x.nome)===normal(name)&&compatible(p,x)&&comparePosto(x,posts)));
          const display=chosen.length===1&&clean(chosen[0].guarda_efetivo)?
            clean(chosen[0].guarda_efetivo)+' (substitui '+name+')':name;
          per[t].push(display);
@@ -184,11 +239,12 @@
    if(!target.length)return;
    const unmatched=[];
    for(const p of target){
-     const candidates=rows.filter(x=>normal(x.nome)===normal(p.guarda_original)&&(
+     const candidates=rows.filter(x=>normal(x.nome)===normal(p.guarda_original)&&compatible(p,x)&&(
        !p.posto||normal(x.complemento).includes(normal(p.posto))
      ));
      if(candidates.length===1){
        candidates[0].nome=clean(p.guarda_efetivo)||candidates[0].nome;
+       candidates[0].justificado_permuta=p.justificado===true;
        candidates[0].complemento=clean(candidates[0].complemento)+
           ' · Permuta aprovada: '+clean(p.guarda_original)+' → '+clean(p.guarda_efetivo)+
           (p.protocolo_permutado?' · Protocolo '+clean(p.protocolo_permutado):'');
@@ -237,6 +293,7 @@
      const approved=await permutas(date);
      if(ctx.requestId!==serial)return;
      vehicleRows(ctx.list,rows,quad,approved);
+     const snap=await snapshotPermutas(date);if(ctx.requestId!==serial)return;markDrivers(ctx.list,snap);showSwapStatus(ctx.list,snap);
      return;
    }
    if(key==='qServicoA'||key==='qServicoB'){
@@ -261,9 +318,10 @@
      for(const r of rows){
        const nature=normal(r.tipo_servico||r.origem||r.complemento);
        const tipo=nature.includes('EXTRA')?(nature.includes('ORDINARIO')?'ORDINÁRIO + EXTRA':'EXTRA'):'ORDINÁRIO';
-       panel(ctx.list,clean(r.nome),clean(r.complemento),tipo);
+       const it=panel(ctx.list,clean(r.nome),clean(r.complemento),tipo);if(r.justificado_permuta===true)green(it);
      }
      if(!rows.length)empty(ctx.list,'Nenhum serviço confirmado neste turno na réplica Online.');
+     const snap=await snapshotPermutas(date);if(ctx.requestId!==serial)return;markDrivers(ctx.list,snap,turn);showSwapStatus(ctx.list,snap,turn);
      return;
    }
    items(ctx.list,rows);
@@ -274,11 +332,18 @@
    if(data?.data===date&&Array.isArray(data.extrasA)&&Array.isArray(data.extrasB))document.dispatchEvent(new CustomEvent('gcmbs:extras-confirmadas-r13',{detail:data}));
    const list=turn==='A'?data.extrasA:data.extrasB;
    if(!Array.isArray(list))throw new Error('Consulta de Extras não retornou lista do turno '+turn+'.');
+   const swaps=(await permutas(date)).filter(p=>p.tipo==='EXTRA'&&normal(p.turno)===turn);
+   if(ctx.requestId!==serial)return;
+   const effectiveList=list.map(r=>({...r}));
+   for(const p of swaps){const matches=effectiveList.filter(r=>normal(r.nome||r.nome_guerra)===normal(p.guarda_original)&&(!p.posto||normal(r.complemento||r.descricao||'').includes(normal(p.posto))));
+     if(matches.length===1){const r=matches[0];r.nome=p.guarda_efetivo;r.guarda_id=p.guarda_efetivo_id||r.guarda_id;r.complemento=clean(r.complemento||r.descricao)+' · PERMUTA: substitui '+p.guarda_original;r.justificado_permuta=p.justificado===true;}
+   }
    const grouped=new Map();
-   for(const r of list){
+   for(const r of effectiveList){
      const name=clean(r.nome||r.nome_guerra||'GCM');
      const k=Number(r.guarda_id)>0?'ID:'+Number(r.guarda_id):normal(name);
-     if(!grouped.has(k))grouped.set(k,{name,parts:[]});
+     if(!grouped.has(k))grouped.set(k,{name,parts:[],justificado:false});
+     if(r.justificado_permuta===true)grouped.get(k).justificado=true;
      const type=normal(r.origem).includes('EVENTO')?'Evento':normal(r.origem).includes('MANUAL')?'Manual':'Automática';
      const detail=type+' · '+clean(r.complemento||r.descricao||'Extra');
      if(!grouped.get(k).parts.includes(detail))grouped.get(k).parts.push(detail);
@@ -286,8 +351,8 @@
    ctx.list.replaceChildren();
    noteMeta(ctx.meta,date,grouped.size,'Turno '+turn+' · '+list.length+' designação(ões)');
    if(!grouped.size){empty(ctx.list,'Nenhuma Extra consta no espelho Online para este turno. A sincronização com o Desktop pode estar pendente.');return}
-   for(const p of [...grouped.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')))
-     panel(ctx.list,p.name,p.parts.join(' · '),'SERVIÇO EXTRA · TURNO '+turn);
+   for(const p of [...grouped.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))){const el=panel(ctx.list,p.name,p.parts.join(' · '),'SERVIÇO EXTRA · TURNO '+turn);if(p.justificado)green(el);}
+   const snap=await snapshotPermutas(date);if(ctx.requestId!==serial)return;showSwapStatus(ctx.list,snap,turn);
  }
  async function open(id){
    const date=day();
@@ -322,3 +387,4 @@
    open(key).catch(err=>console.warn('[GCMBS V394] detalhe:',err));
  },true);
 })();
+
