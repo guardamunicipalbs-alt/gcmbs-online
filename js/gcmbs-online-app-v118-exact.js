@@ -340,6 +340,10 @@ function obsOpenR15(id,main){
  else if(r?.state==='error')empty('Consulta indisponível. Tente novamente.');
  else empty('Consultando…');
  modal.classList.remove('hidden');document.getElementById('quadroModalFechar')?.focus?.();
+ if(r?.state==='ok'&&['permutas','checklist'].includes(id)&&window.GCMBSQuadroPermutasR15){
+   // Complemento somente na consulta já aberta, sem adicionar temporizador.
+   void window.GCMBSQuadroPermutasR15.append(id,d,token,list,()=>obsModalActiveR15()===id&&obsDateR15(main)===d&&obsTokenR15()===token);
+ }
 }
 async function obsRefreshR15(main,force=false){
  const home=main.closest('section[data-view="inicio"]'),app=document.getElementById('appTela'),token=obsTokenR15(),day=obsDateR15(main);
