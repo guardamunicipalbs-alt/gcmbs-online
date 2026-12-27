@@ -108,7 +108,13 @@ function boot(){
  window.addEventListener('storage',e=>{if(e.key==='gcmbs.mobile.token'||e.key===null){invalidate();schedule()}});
  window.addEventListener('pageshow',schedule);
  window.addEventListener('gcmbs:checklist-history-refresh',()=>activate(true));
+ // R17: invalidate even when the history tab is hidden; refresh on next entry.
+ window.addEventListener('gcmbs:modelo-b-publicacao-r17',e=>{
+   if(!Array.isArray(e.detail?.changed)||!e.detail.changed.some(k=>k==='checklists'||k==='registros'))return;
+   loaded=false;activate(true);
+ });
  document.addEventListener('click',schedule,true);
  activate();
 }
 if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();}
+

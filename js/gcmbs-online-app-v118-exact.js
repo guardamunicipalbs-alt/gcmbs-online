@@ -584,8 +584,16 @@ new MutationObserver(()=>{
   clearTimeout(timer);
   timer=setTimeout(run,90);
 }).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
+// R17: nova publicação detectada na consulta de status já existente.
+window.addEventListener('gcmbs:modelo-b-publicacao-r17',()=>{
+  obsStateR15.controller?.abort();
+  obsStateR15={...obsStateR15,at:0,controller:null,loading:false};
+  extrasCache.checkedAt=0;frotaV407Cache=null;
+  void run();
+});
 setInterval(run,1800000);
 setInterval(()=>{if((extrasCache.error||!Number.isFinite(refsCache.postos))&&localStorage.getItem('gcmbs.mobile.token'))run()},60000);
 
 console.info('[GCMBS] V118 Online/App no padrão exato do Desktop ativo');
 })();
+

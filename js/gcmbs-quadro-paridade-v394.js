@@ -64,6 +64,7 @@
    permCache={token,date:d,at:Date.now(),promise};return promise;
  }
  function clearPermCache(){permCache=null;}
+ window.addEventListener('gcmbs:modelo-b-publicacao-r17',clearPermCache);
  window.addEventListener('storage',e=>{if(e.key==='gcmbs.mobile.token'||e.key===null)clearPermCache()});
  document.addEventListener('click',e=>{if(e.target?.closest?.('#sair'))clearPermCache()},true);
  async function permutas(d){
@@ -387,4 +388,5 @@
    open(key).catch(err=>console.warn('[GCMBS V394] detalhe:',err));
  },true);
 })();
+
 
