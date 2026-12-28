@@ -2008,6 +2008,37 @@ async function enviarPermuta(ev){
   }
 }
 
+// R21: links diretos passam pelo login e pelas permissões normais do Online.
+const GCMBS_DIRECT_R21=Object.freeze({
+  'nova-ocorrencia': 'ocorrencias',
+  'novo-checklist': 'checklist_viaturas',
+  'justificativa-faltas': 'justificativas_faltas'
+});
+function gcmbsDirectRouteR21(){
+  const hash=String(location.hash||'').slice(1).toLowerCase();
+  return Object.prototype.hasOwnProperty.call(GCMBS_DIRECT_R21,hash)?GCMBS_DIRECT_R21[hash]:null;
+}
+async function gcmbsOpenDirectR21(modulo){
+  if(!provider.session||senhaObrigatoria||Number(provider.session.senha_trocada||0)===0)return false;
+  if(!temAcesso(modulo)){alert('Você não possui acesso a este módulo.');return false;}
+  const session=provider.session;
+  const hash=location.hash;
+  await abrirModuloPrincipal(modulo);
+  if(provider.session!==session||location.hash!==hash||senhaObrigatoria||!temAcesso(modulo))return false;
+  if(modulo==='ocorrencias')await abrirNovaOcorrencia();
+  else if(modulo==='checklist_viaturas')abrirNovoChecklist();
+  else if(modulo==='justificativas_faltas'){
+    if(onlineCurrent?.entity==='justificativas_faltas'&&onlineCurrent.can_edit)await editarOnline();
+    else alert('Você não possui permissão para criar uma justificativa ou o módulo não pôde ser carregado.');
+  }
+  return true;
+}
+window.addEventListener('hashchange',()=>{
+  const modulo=gcmbsDirectRouteR21();
+  if(modulo&&provider.session&&!$('appTela')?.classList.contains('hidden')&&!senhaObrigatoria)
+    gcmbsOpenDirectR21(modulo).catch(e=>alert(e?.message||'Não foi possível abrir o formulário.'));
+});
+
 function renderTudo(resetView=true){
   renderNavegacao();
   renderPerfil();
@@ -2018,6 +2049,12 @@ function renderTudo(resetView=true){
   renderSolicitacoes();
   renderPermutaCandidates();
   if(resetView){
+    const direto=gcmbsDirectRouteR21();
+    if(direto&&temAcesso(direto)){
+      gcmbsOpenDirectR21(direto).catch(e=>alert(e?.message||'Não foi possível abrir o formulário.'));
+      return;
+    }
+    if(direto)alert('Você não possui acesso a este módulo.');
     const primeiro=MODULOS_GCMBS.find(m=>temAcesso(m.id));
     if(primeiro) abrirModuloPrincipal(primeiro.id).catch(()=>setView('perfil')); else setView('perfil');
   }
