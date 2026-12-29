@@ -40,6 +40,43 @@ export function normalizeDesktop(r){
  return {id:'D:'+r.record_key,source:'Desktop/Online',day:iso(d.data),time:clock(d.hora),invalidDate:!iso(d.data),originalDate:clean(d.data),vehicle:clean(r.prefixo)||('Viatura '+clean(r.viatura_id)),vehicleFull:[r.prefixo,r.placa].filter(Boolean).join(' · ')||('Viatura '+clean(r.viatura_id)),driver:clean(r.condutor)||'Não identificado',shift:'',km:clean(d.km),fuel:clean(d.combustivel),status:clean(d.situacao)||'Situação não registrada',issues,unverified,obs:clean(d.observacao),previous,resolved};
 }
 export function order(rows){return rows.slice().sort((a,b)=>(b.day+' '+b.time).localeCompare(a.day+' '+a.time)||b.id.localeCompare(a.id,undefined,{numeric:true}))}
+// R23: visão unificada; somente suprime espelhos Forms cuja importação é comprovada.
+const importedEquipment=r=>{try{const v=r.dados?.equipamentos,d=typeof v==='string'?JSON.parse(v):v;return d?.schema==='GCMBS_CHECKLIST_V137'?d:null}catch{return null}};
+function plateKey(v){
+ const raw=norm(v);const m=raw.match(/(?:^|[^A-Z0-9])([A-Z]{3})[- ]?(\d[A-Z0-9]\d{2})(?=$|[^A-Z0-9])/);
+ return m?m[1]+m[2]:'';
+}
+function stampKey(v){
+ const d=iso(v),t=clock(v);return d&&/^\d{2}:\d{2}:\d{2}$/.test(t)?d+' '+t:'';
+}
+function mirrorKey(stamp,plate,driver){
+ const t=stampKey(stamp),p=plateKey(plate),g=norm(driver).replace(/\s+/g,' ');
+ return t&&p&&g?JSON.stringify([t,p,g]):'';
+}
+export function unifiedHistory(forms,desktop){
+ const fm=forms.map(normalizeForms),dm=desktop.map(normalizeDesktop),formKeys=new Map(),nativeKeys=new Map(),matched=new Map(),hidden=new Set();
+ const add=(map,key,index)=>{if(!key)return;if(!map.has(key))map.set(key,new Set());map.get(key).add(index)};
+ forms.forEach((r,i)=>add(formKeys,mirrorKey(r.enviado_em,r.viatura,r.condutor),i));
+ desktop.forEach((r,i)=>{
+   const f=importedEquipment(r)?.fonte_importacao;
+   if(f?.origem!=='FORMULARIO_HISTORICO_CHECKLIST_GCMBS'||!Array.isArray(f.carimbos)||!f.placa||!f.condutor_original)return;
+   for(const stamp of f.carimbos)add(nativeKeys,mirrorKey(stamp,f.placa,f.condutor_original),i);
+ });
+ for(const [key,fs] of formKeys){
+   const ds=nativeKeys.get(key);
+   // Ambiguidade: preservar ambos os registros para conferência.
+   if(fs.size!==1||ds?.size!==1)continue;
+   const fi=[...fs][0],di=[...ds][0];hidden.add(fi);
+   if(!matched.has(di))matched.set(di,[]);matched.get(di).push(fi);
+ }
+ const combined=order([...fm.filter((r,i)=>!hidden.has(i)),...dm.map((r,i)=>{
+   const mirrors=matched.get(i);
+   if(!mirrors)return r;
+   const f=fm[mirrors[0]];
+   return {...r,originLabel:'Desktop/Online · Forms importado',shift:r.shift||f.shift};
+ })]);
+ return {combined,forms:order(fm),desktop:order(dm),mirrors:hidden.size};
+}
 const css='#gcChecklistInstitutionalR16.gc-chk-r15{display:block!important;min-width:0}#gcChecklistInstitutionalR16 .ch-r15-filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;align-items:end;margin:10px 0}#gcChecklistInstitutionalR16 .ch-r15-filter label{display:grid;gap:4px;font-size:12px;font-weight:600}#gcChecklistInstitutionalR16 .ch-r15-filter input,#gcChecklistInstitutionalR16 .ch-r15-filter select{width:100%;min-width:0}#gcChecklistInstitutionalR16 .ch-r15-summary{display:flex;gap:8px;flex-wrap:wrap;color:#44627e;font-size:12px;margin:8px 0}#gcChecklistInstitutionalR16 .ch-r15-summary span{background:#edf4fb;border:1px solid #d0dfed;border-radius:7px;padding:6px 9px}#gcChecklistInstitutionalR16 .ch-r15-scroll{max-height:clamp(300px,calc(100dvh - 345px),950px);overflow:auto;border:1px solid #d1dfed;border-radius:8px}#gcChecklistInstitutionalR16 .ch-r15-table{width:100%;min-width:780px;border-collapse:separate;border-spacing:0;font-size:12px;table-layout:fixed;height:auto!important}#gcChecklistInstitutionalR16 .ch-r15-table th{position:sticky;top:0;background:#e7eff8!important;color:#15395d!important;z-index:2;text-align:left}#gcChecklistInstitutionalR16 .ch-r15-table :is(td,th){height:auto!important;min-height:0!important;padding:8px!important;vertical-align:top!important;overflow-wrap:anywhere;white-space:normal!important;border-bottom:1px solid #dce6f0}#gcChecklistInstitutionalR16 .ch-r15-table tr:nth-child(even){background:#f6f9fd}#gcChecklistInstitutionalR16 .ch-r15-table small{display:block;color:#547089;margin-top:3px;font-size:11px}#gcChecklistInstitutionalR16 .ch-r15-table .ch-r15-issue{color:#92271c;font-weight:700}#gcChecklistInstitutionalR16 .ch-r15-table .ch-r15-note{color:#5c4b14}#gcChecklistInstitutionalR16 .ch-r15-pager{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}#gcChecklistInstitutionalR16 .ch-r15-pager button{padding:7px 12px!important}#gcChecklistInstitutionalR16 .ch-r15-pager button:disabled{opacity:.4}#gcChecklistInstitutionalR16 .ch-r15-disclaimer{font-size:11px;color:#536d86;margin:8px 0}';
 let version=0;
 export function clearChecklistHistory(){version++;const el=$('gcChecklistInstitutionalR16');if(el){el.replaceChildren();el.classList.remove('gc-chk-r15')}}
@@ -47,24 +84,25 @@ export async function renderChecklistHistory(provider){
  const host=$('gcChecklistInstitutionalR16');if(!host||!provider.session)return;
  const req=++version,session=provider.session;
  const current=()=>req===version&&provider.session===session&&host.isConnected&&(!provider.isCurrent||provider.isCurrent());
- const old=host.querySelector('[data-ch-source]')?.value||'Forms';
+ const old=host.querySelector('[data-ch-source]')?.value||'all';
  host.classList.add('gc-chk-r15');
  if(!$('gcChecklistR15CSS')){const style=document.createElement('style');style.id='gcChecklistR15CSS';style.textContent=css;document.head.appendChild(style)}
  host.textContent='Consultando histórico institucional…';
  let payload;try{payload=await provider.endpoint('https://cxtayxzvilqrfczjlufk.supabase.co/functions/v1/gcmbs-checklists-history-r15','checklists_history',{})}catch(err){if(current()){host.textContent='Não foi possível consultar o histórico: '+(err.message||'Falha de comunicação.');const retry=document.createElement('button');retry.type='button';retry.textContent='Tentar novamente';retry.onclick=()=>renderChecklistHistory(provider);host.append(document.createElement('br'),retry);}return}
  if(!current())return;
  if(!payload?.ok||!Array.isArray(payload.forms)||!Array.isArray(payload.desktop)){host.textContent='Resposta inválida do histórico.';return}
- const all=order([...payload.forms.map(normalizeForms),...payload.desktop.map(normalizeDesktop)]);
+ const history=unifiedHistory(payload.forms,payload.desktop);
+ const dataset=source=>source==='Forms'?history.forms:source==='Desktop/Online'?history.desktop:history.combined;
  let page=0;const pageSize=30;
  const sync=payload.ultima_sincronizacao?new Date(payload.ultima_sincronizacao):null;
  const stamp=sync&&Number.isFinite(+sync)?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Fortaleza'}).format(sync):'Não confirmada';
- host.innerHTML='<div class="ch-r15-summary"><span>Google Forms: <b>'+payload.forms.length+'</b></span><span>Desktop/Online: <b>'+payload.desktop.length+'</b></span><span>Última recepção Forms: <b>'+esc(stamp)+'</b></span></div>'+
- '<div class="ch-r15-filter"><label>Origem<select data-ch-source><option value="Forms">Google Forms</option><option value="Desktop/Online">Desktop / Online</option></select></label><label>Viatura<select data-ch-vehicle><option value="">Todas</option></select></label><label>Condutor<select data-ch-driver><option value="">Todos</option></select></label><label>Data inicial<input type="date" data-ch-start></label><label>Data final<input type="date" data-ch-end></label><label>Situação<select data-ch-status><option value="">Todas</option><option value="issue">Irregularidades / pendências</option><option value="obs">Com observações</option><option value="unverified">Não verificado</option></select></label><button type="button" data-ch-refresh>Atualizar histórico</button></div>'+
- '<div class="ch-r15-disclaimer">Fontes separadas para não duplicar inspeções importadas. Pendências anteriores e resoluções são exibidas conforme registradas; uma inspeção posterior não comprova reparo. Data inválida no formulário é identificada e ordenada pela data de envio.</div><div data-ch-result></div>';
+ host.innerHTML='<div class="ch-r15-summary"><span>Histórico unificado: <b>'+history.combined.length+'</b></span><span>Google Forms: <b>'+payload.forms.length+'</b></span><span>Desktop/Online: <b>'+payload.desktop.length+'</b></span><span>Última recepção Forms: <b>'+esc(stamp)+'</b></span></div>'+
+ '<div class="ch-r15-filter"><label>Origem<select data-ch-source><option value="all">Todas as origens</option><option value="Forms">Google Forms</option><option value="Desktop/Online">Desktop / Online</option></select></label><label>Viatura<select data-ch-vehicle><option value="">Todas</option></select></label><label>Condutor<select data-ch-driver><option value="">Todos</option></select></label><label>Data inicial<input type="date" data-ch-start></label><label>Data final<input type="date" data-ch-end></label><label>Situação<select data-ch-status><option value="">Todas</option><option value="issue">Irregularidades / pendências</option><option value="obs">Com observações</option><option value="unverified">Não verificado</option></select></label><button type="button" data-ch-refresh>Atualizar histórico</button></div>'+
+ '<div class="ch-r15-disclaimer">Histórico unificado em ordem decrescente de data e hora. Espelhos de importações comprovadas não se repetem nesta visão; as origens individuais permanecem disponíveis. Pendências anteriores e resoluções são exibidas conforme registradas; uma inspeção posterior não comprova reparo. Data inválida no formulário é identificada e ordenada pela data de envio.</div><div data-ch-result></div>';
  const get=k=>host.querySelector('[data-ch-'+k+']');
  get('source').value=old;
  function options(){
-  const rows=all.filter(r=>r.source===get('source').value);
+  const rows=dataset(get('source').value);
   for(const key of ['vehicle','driver']){const el=get(key),prior=el.value;el.replaceChildren(new Option(key==='vehicle'?'Todas':'Todos',''));for(const val of [...new Set(rows.map(x=>x[key]))].sort((a,b)=>a.localeCompare(b,'pt-BR')))el.add(new Option(val,val));el.value=[...el.options].some(x=>x.value===prior)?prior:''}
  }
  function paint(){
@@ -72,13 +110,13 @@ export async function renderChecklistHistory(provider){
   const from=get('start').value,to=get('end').value,source=get('source').value,vid=get('vehicle').value,driver=get('driver').value,status=get('status').value;
   const target=get('result');
   if(from&&to&&to<from){target.textContent='Informe um período válido.';return}
-  const rows=all.filter(r=>r.source===source&&(!vid||r.vehicle===vid)&&(!driver||r.driver===driver)&&(!from||r.day>=from)&&(!to||r.day&&r.day<=to)&&(!status||(status==='issue'&&(r.issues.length||r.previous.length||/NAO APTA|RESSALVA/.test(norm(r.status))))||(status==='obs'&&r.obs)||(status==='unverified'&&r.unverified.length)));
+  const rows=dataset(source).filter(r=>(!vid||r.vehicle===vid)&&(!driver||r.driver===driver)&&(!from||r.day>=from)&&(!to||r.day&&r.day<=to)&&(!status||(status==='issue'&&(r.issues.length||r.previous.length||/NAO APTA|RESSALVA/.test(norm(r.status))))||(status==='obs'&&r.obs)||(status==='unverified'&&r.unverified.length)));
   const pages=Math.max(1,Math.ceil(rows.length/pageSize));page=Math.min(page,pages-1);
   const displayed=rows.slice(page*pageSize,(page+1)*pageSize);
   const listHtml=(label,values,cls='')=>values.length?'<div class="'+cls+'"><strong>'+esc(label)+':</strong> '+values.map(esc).join(' · ')+'</div>':'';
   target.innerHTML='<div class="ch-r15-pager"><button type="button" data-ch-prev '+(page===0?'disabled':'')+'>‹ Anterior</button><span>'+rows.length+' registro(s) · Página '+(page+1)+' de '+pages+'</span><button type="button" data-ch-next '+(page>=pages-1?'disabled':'')+'>Próxima ›</button></div>'+
   '<div class="ch-r15-scroll"><table class="ch-r15-table"><colgroup><col style="width:13%"><col style="width:17%"><col style="width:15%"><col style="width:10%"><col style="width:17%"><col style="width:28%"></colgroup><thead><tr><th>Data / hora</th><th>Viatura</th><th>Condutor / turno</th><th>KM</th><th>Situação</th><th>Irregularidades / pendências / observações</th></tr></thead><tbody>'+
-  displayed.map(r=>'<tr><td><b>'+esc(date(r.day))+'</b><small>'+esc(r.time)+(r.invalidDate?'<br>Data informada: '+esc(r.originalDate||'ausente')+'<br>Ordem por envio, quando disponível':'')+'</small></td><td><b>'+esc(r.vehicleFull)+'</b><small>'+esc(r.source)+'</small></td><td>'+esc(r.driver)+'<small>'+esc(r.shift)+'</small></td><td>'+esc(r.km||'—')+'</td><td><b class="'+(r.issues.length?'ch-r15-issue':'')+'">'+esc(r.status)+'</b><small>'+esc(r.fuel)+'</small></td><td>'+listHtml('Irregularidades',r.issues,'ch-r15-issue')+listHtml('Não verificado / outras respostas',r.unverified,'ch-r15-note')+listHtml('Pendências anteriores',r.previous,'ch-r15-note')+listHtml('Resoluções informadas',r.resolved)+(r.obs?'<div>'+esc(r.obs)+'</div>':'')+(!r.issues.length&&!r.unverified.length&&!r.previous.length&&!r.resolved.length&&!r.obs?'—':'')+'</td></tr>').join('')+
+  displayed.map(r=>'<tr><td><b>'+esc(date(r.day))+'</b><small>'+esc(r.time)+(r.invalidDate?'<br>Data informada: '+esc(r.originalDate||'ausente')+'<br>Ordem por envio, quando disponível':'')+'</small></td><td><b>'+esc(r.vehicleFull)+'</b><small>'+esc(source==='all'?(r.originLabel||r.source):r.source)+'</small></td><td>'+esc(r.driver)+'<small>'+esc(r.shift)+'</small></td><td>'+esc(r.km||'—')+'</td><td><b class="'+(r.issues.length?'ch-r15-issue':'')+'">'+esc(r.status)+'</b><small>'+esc(r.fuel)+'</small></td><td>'+listHtml('Irregularidades',r.issues,'ch-r15-issue')+listHtml('Não verificado / outras respostas',r.unverified,'ch-r15-note')+listHtml('Pendências anteriores',r.previous,'ch-r15-note')+listHtml('Resoluções informadas',r.resolved)+(r.obs?'<div>'+esc(r.obs)+'</div>':'')+(!r.issues.length&&!r.unverified.length&&!r.previous.length&&!r.resolved.length&&!r.obs?'—':'')+'</td></tr>').join('')+
   (!displayed.length?'<tr><td colspan="6">Nenhum check-list encontrado para os filtros.</td></tr>':'')+'</tbody></table></div>';
   target.querySelector('[data-ch-prev]').onclick=()=>{if(page>0){page--;paint()}};
   target.querySelector('[data-ch-next]').onclick=()=>{if(page<pages-1){page++;paint()}};
