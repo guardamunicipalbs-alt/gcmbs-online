@@ -30,14 +30,45 @@ export function normalizeForms(r){
  const obs=clean(r.observacoes);
  return {id:'F:'+r.source_row,source:'Forms',day:original||sent,time:clock(r.enviado_em),invalidDate:!original,originalDate:clean(r.data_checklist),vehicle:vehicle(r.viatura),vehicleFull:clean(r.viatura),driver:clean(r.condutor)||'Não identificado',shift:clean(r.turno),km:clean(r.quilometragem),fuel:clean(r.abastecimento),status:issues.length?'Irregularidade registrada':obs?'Observação registrada':'Sem irregularidade marcada',issues,unverified,obs,previous:[],resolved:[]};
 }
+// R24: interpreta os detalhes V137; não apresenta o JSON técnico na tabela.
+const detailFields={
+ nivel_abastecimento:'Nível de abastecimento',limpeza_recebimento:'Limpeza no recebimento',
+ oleo_motor:'Óleo do motor',oleo_freio:'Óleo de freio',liquido_arrefecimento:'Líquido de arrefecimento',agua_reservatorio:'Água do reservatório',pneus_conservacao:'Pneus',
+ sirene:'Sirene',intermitente:'Intermitente',farol_baixa:'Farol baixo',farol_alta:'Farol alto',luz_re:'Luz de ré',luz_freio:'Luz de freio',pisca_alerta:'Pisca-alerta',radio:'Rádio',
+ ar_condicionado:'Ar-condicionado',buzina:'Buzina',chave_ignicao:'Chave de ignição',pneu_sobressalente:'Pneu sobressalente',kit_chave_roda:'Chave de roda',triangulo:'Triângulo',kit_macaco:'Macaco',cinto_seguranca:'Cinto de segurança'
+};
+const coarseDetails={pneus:['pneus_conservacao'],luzes:['farol_baixa','farol_alta','luz_re','luz_freio','pisca_alerta'],sirene:['sirene'],giroflex:['intermitente'],freios:['oleo_freio'],oleo:['oleo_motor'],agua:['liquido_arrefecimento','agua_reservatorio'],combustivel:['nivel_abastecimento'],limpeza:['limpeza_recebimento'],avarias:['radio','ar_condicionado','buzina','chave_ignicao','pneu_sobressalente','kit_chave_roda','triangulo','kit_macaco','cinto_seguranca']};
+function detailCategory(k,v){
+ const n=norm(v);if(!n||['OK','NORMAL','BOM','SIM','NAO SE APLICA'].includes(n))return '';
+ if(/NAO VERIFICADO|NAO INFORMADO/.test(n))return 'unverified';
+ if(k==='nivel_abastecimento')return /RESERVA|1\/4|NAO ABASTECIDA/.test(n)?'issue':'';
+ if(k==='limpeza_recebimento'&&n==='NAO')return 'issue';
+ if(/ATENCAO|NAO CONFORME|INOPERANTE|SOLICITAR|RUIM|AUSENTE/.test(n))return 'issue';
+ return 'unverified';
+}
 export function normalizeDesktop(r){
- const d=r.dados||{},issues=[],unverified=[];
+ const d=r.dados||{},issues=[],unverified=[],details=importedEquipment(r);
+ const classified=new Map();
+ if(details){
+  for(const [k,label] of Object.entries(detailFields)){
+   if(typeof details[k]!=='string')continue;
+   const v=clean(details[k]),category=detailCategory(k,v);
+   if(category){classified.set(k,category);(category==='issue'?issues:unverified).push(label+': '+v)}
+  }
+ }
  for(const [k,label] of Object.entries(nativeLabels)){
-  const v=clean(d[k]),n=norm(v);if(/ATENCAO|NAO CONFORME|INOPERANTE/.test(n))issues.push(label+': '+v);else if(v&&!['OK','NORMAL','BOM'].includes(n))unverified.push(label+': '+v);
+  const raw=d[k],v=clean(raw),n=norm(v);
+  if(k==='equipamentos'&&(details||typeof raw==='object'&&raw!==null||/^\s*[\[{]/.test(v))){
+   if(!details&&v)unverified.push('Equipamentos: detalhamento não reconhecido (dados originais preservados).');
+   continue;
+  }
+  if(/ATENCAO|NAO CONFORME|INOPERANTE/.test(n)){
+   if(!(coarseDetails[k]||[]).some(x=>classified.get(x)==='issue'||(n==='ATENCAO'&&classified.get(x)==='unverified')))issues.push(label+': '+v);
+  }else if(v&&!['OK','NORMAL','BOM','NAO SE APLICA'].includes(n)&&!(coarseDetails[k]||[]).some(x=>classified.has(x)))unverified.push(label+': '+v);
  }
  const previous=list(d.pendencias_anteriores).map(x=>typeof x==='object'?String(nativeLabels[x.item]||x.item||'Item')+': '+clean(x.status):clean(x)).filter(Boolean);
  const resolved=list(d.pendencias_resolvidas).map(x=>typeof x==='object'?String(nativeLabels[x.item]||x.item||'Item'):String(nativeLabels[x]||x)).filter(Boolean);
- return {id:'D:'+r.record_key,source:'Desktop/Online',day:iso(d.data),time:clock(d.hora),invalidDate:!iso(d.data),originalDate:clean(d.data),vehicle:clean(r.prefixo)||('Viatura '+clean(r.viatura_id)),vehicleFull:[r.prefixo,r.placa].filter(Boolean).join(' · ')||('Viatura '+clean(r.viatura_id)),driver:clean(r.condutor)||'Não identificado',shift:'',km:clean(d.km),fuel:clean(d.combustivel),status:clean(d.situacao)||'Situação não registrada',issues,unverified,obs:clean(d.observacao),previous,resolved};
+ return {id:'D:'+r.record_key,source:'Desktop/Online',day:iso(d.data),time:clock(d.hora),invalidDate:!iso(d.data),originalDate:clean(d.data),vehicle:clean(r.prefixo)||('Viatura '+clean(r.viatura_id)),vehicleFull:[r.prefixo,r.placa].filter(Boolean).join(' · ')||('Viatura '+clean(r.viatura_id)),driver:clean(r.condutor)||'Não identificado',shift:clean(details?.duracao_turno),km:clean(d.km),fuel:clean(details?.nivel_abastecimento)||clean(d.combustivel),status:clean(d.situacao)||'Situação não registrada',issues:[...new Set(issues)],unverified:[...new Set(unverified)],obs:clean(d.observacao),previous,resolved};
 }
 export function order(rows){return rows.slice().sort((a,b)=>(b.day+' '+b.time).localeCompare(a.day+' '+a.time)||b.id.localeCompare(a.id,undefined,{numeric:true}))}
 // R23: visão unificada; somente suprime espelhos Forms cuja importação é comprovada.
